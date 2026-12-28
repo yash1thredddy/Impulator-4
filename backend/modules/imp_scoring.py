@@ -395,6 +395,7 @@ def _assemble_pdb_results(
     from backend.modules.pdb_client import (
         classify_resolution_quality,
         compute_pdb_evidence_score,
+        is_usable_resolution,
     )
 
     resolutions: list = []
@@ -403,11 +404,13 @@ def _assemble_pdb_results(
     for pid in pdb_ids:
         detail = cache.get(pid.upper(), {})
         resolution = detail.get("resolution")
-        if resolution is not None:
+        if is_usable_resolution(resolution):
             resolutions.append(resolution)
             quality_class, _ = classify_resolution_quality(resolution)
             quality_classes.append(quality_class)
         else:
+            # Same predicate the score uses, so PDB_High_Quality cannot report
+            # structures that the score and best-resolution field leave out.
             resolutions.append(None)
             quality_classes.append("N/A")
 
@@ -596,15 +599,16 @@ async def calculate_pdb_evidence_score(
         lambda s: ",".join(pdb_results.get(s, {}).get('pdb_ids', []))
     )
 
-    # Same filter as compute_pdb_evidence_score: a NaN makes min() unreliable
-    # and a non-positive resolution is impossible, so both are excluded rather
-    # than allowed to stand as the best resolution on record.
+    # Same predicate the score and the quality counts use, so a NaN cannot
+    # stand as the best resolution on record.
+    from backend.modules.pdb_client import is_usable_resolution
+
     df['PDB_Best_Resolution'] = df['SMILES'].map(
         lambda s: min(
             [
                 r
                 for r in pdb_results.get(s, {}).get('resolutions', [])
-                if r is not None and math.isfinite(r) and r > 0.0
+                if is_usable_resolution(r)
             ],
             default=np.nan,
         )

@@ -514,6 +514,23 @@ def classify_resolution_quality(resolution: float) -> tuple[str, float]:
         return ("*", 0.5)  # Poor quality
 
 
+def is_usable_resolution(resolution: float | None) -> bool:
+    """Whether a reported resolution can be scored or classified.
+
+    NaN would propagate through min() and make the whole evidence score NaN,
+    breaking its [0.0, 1.0] contract. A non-positive resolution is impossible
+    in practice and would otherwise classify as a perfect structure. Both are
+    treated as "no resolution reported", the same as None, so the score, the
+    best-resolution field and the quality counts all describe the same set of
+    structures.
+    """
+    return (
+        resolution is not None
+        and math.isfinite(resolution)
+        and resolution > 0.0
+    )
+
+
 def compute_pdb_evidence_score(resolutions: Sequence[float | None]) -> float:
     """
     Compute the PDB Structural Evidence Score (0.0-1.0) from a set of resolutions.
@@ -542,11 +559,7 @@ def compute_pdb_evidence_score(resolutions: Sequence[float | None]) -> float:
     Returns:
         Score in [0.0, 1.0]. Returns 0.0 when no resolution is reported.
     """
-    resolved = [
-        r
-        for r in resolutions
-        if r is not None and math.isfinite(r) and r > 0.0
-    ]
+    resolved = [r for r in resolutions if is_usable_resolution(r)]
     if not resolved:
         return 0.0
 
@@ -589,7 +602,7 @@ async def get_pdb_evidence_score(
     similarity_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
 ) -> dict[str, Any]:
     """
-    Calculate PDB Structural Evidence Score (Component 4 of IMP scoring).
+    Calculate PDB Structural Evidence Score (Component 5 of IMP scoring).
 
     Args:
         client: httpx.AsyncClient instance
@@ -631,11 +644,13 @@ async def get_pdb_evidence_score(
 
     for pdb_id in pdb_ids:
         resolution = resolution_dict.get(pdb_id.upper())
-        if resolution is not None:
+        if is_usable_resolution(resolution):
             resolutions.append(resolution)
             quality_class, _ = classify_resolution_quality(resolution)
             quality_classes.append(quality_class)
         else:
+            # Unusable as well as absent: counting a NaN as high quality would
+            # claim evidence the score and best-resolution field both omit.
             resolutions.append(None)
             quality_classes.append("N/A")
 

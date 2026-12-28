@@ -97,12 +97,23 @@ class TestIMPScoreFullPipeline:
     async def test_contributions_sum_to_final_score(self, sample_dataframe):
         """Verify contributions sum correctly to final score (contributions include QED multiplier)."""
         mock_client = AsyncMock(spec=httpx.AsyncClient)
-        result = await calculate_imp_score(mock_client, sample_dataframe, use_pdb=False)
+
+        # The shared fixture carries no interference flags, so the term would
+        # be zero and the sum would hold even if it were computed wrongly or
+        # left out. Flag two of the five scored filters on a copy so the
+        # assertion actually exercises it.
+        flagged = sample_dataframe.copy()
+        flagged['PAINS_Violation'] = [1]
+        flagged['Thiol_Reactive'] = [1]
+
+        result = await calculate_imp_score(mock_client, flagged, use_pdb=False)
+
+        assert result['Interference_Score'].iloc[0] == pytest.approx(0.4), \
+            "Two of five scored filters should give an interference score of 0.4"
+        assert result['Interference_Contribution'].iloc[0] > 0.0, \
+            "Interference must contribute, otherwise the sum below proves nothing"
 
         # Contributions include QED multiplier, so they sum to FINAL score.
-        # All five must be summed: omitting Interference_Contribution only
-        # looked correct because this fixture carries no interference flags,
-        # which would have masked any error in that term.
         total_contrib = (
             result['Efficiency_Contribution'].iloc[0] +
             result['Angle_Contribution'].iloc[0] +

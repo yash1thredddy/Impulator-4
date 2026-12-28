@@ -898,11 +898,26 @@ class TestPDBEvidenceRobustness:
             "num_high_quality": 5, "num_medium_quality": 0,
             "num_poor_quality": 0, "pdb_ids": ["1ABC"], "resolutions": [1.5] * 5,
         }
-        result = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+        nan_scored = await calculate_imp_score(
+            mock_client, self._cohort(), use_pdb=True
+        )
+        disabled = await calculate_imp_score(
+            mock_client, self._cohort(), use_pdb=False
+        )
 
-        assert result['IMP_Final_Score'].notna().all()
-        assert ((result['IMP_Final_Score'] >= 0.0)
-                & (result['IMP_Final_Score'] <= 1.0)).all()
+        assert nan_scored['IMP_Final_Score'].notna().all()
+        assert ((nan_scored['IMP_Final_Score'] >= 0.0)
+                & (nan_scored['IMP_Final_Score'] <= 1.0)).all()
+        # Finite and in range is not enough: a wrong divisor or a residual PDB
+        # contribution would satisfy both. The neutral fallback means the row
+        # must score exactly as it does with PDB switched off.
+        for i in range(len(nan_scored)):
+            assert nan_scored['IMP_Final_Score'].iloc[i] == pytest.approx(
+                disabled['IMP_Final_Score'].iloc[i], abs=1e-9
+            )
+            assert nan_scored['PDB_Contribution'].iloc[i] == pytest.approx(
+                0.0, abs=1e-9
+            )
 
     @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
     async def test_out_of_range_pdb_score_is_clipped(self, mock_fetch, mock_client):
@@ -912,15 +927,34 @@ class TestPDBEvidenceRobustness:
             "num_high_quality": 5, "num_medium_quality": 0,
             "num_poor_quality": 0, "pdb_ids": ["1ABC"], "resolutions": [1.4] * 5,
         }
-        result = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+        clipped = await calculate_imp_score(
+            mock_client, self._cohort(), use_pdb=True
+        )
 
-        assert ((result['IMP_Final_Score'] >= 0.0)
-                & (result['IMP_Final_Score'] <= 1.0)).all()
-        # 1.8 must behave exactly as a perfect 1.0 would.
-        # Compared per element: `Series == pytest.approx(x)` evaluates to all
-        # False regardless of the values.
-        for contrib in result['PDB_Contribution']:
-            assert contrib == pytest.approx(0.0, abs=1e-9)
+        # A zero contribution alone would also hold if 1.8 were treated as
+        # missing, so pin the clip itself: 1.8 must score exactly as a perfect
+        # 1.0 does, and strictly below the neutral no-evidence path.
+        mock_fetch.return_value = {**mock_fetch.return_value, "pdb_score": 1.0}
+        perfect = await calculate_imp_score(
+            mock_client, self._cohort(), use_pdb=True
+        )
+        disabled = await calculate_imp_score(
+            mock_client, self._cohort(), use_pdb=False
+        )
+
+        assert ((clipped['IMP_Final_Score'] >= 0.0)
+                & (clipped['IMP_Final_Score'] <= 1.0)).all()
+        for i in range(len(clipped)):
+            assert clipped['IMP_Final_Score'].iloc[i] == pytest.approx(
+                perfect['IMP_Final_Score'].iloc[i], abs=1e-9
+            )
+            assert (clipped['IMP_Final_Score'].iloc[i]
+                    < disabled['IMP_Final_Score'].iloc[i])
+            # Compared per element: `Series == pytest.approx(x)` is all False
+            # whatever the values hold.
+            assert clipped['PDB_Contribution'].iloc[i] == pytest.approx(
+                0.0, abs=1e-9
+            )
 
 
 class TestGoldenFixtures:

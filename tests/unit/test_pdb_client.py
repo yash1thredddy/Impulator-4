@@ -486,6 +486,15 @@ class TestComputePDBEvidenceScore:
         assert not math.isnan(with_nan)
         assert with_nan == pytest.approx(without)
 
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.5])
+    def test_unusable_resolution_rejected_by_predicate(self, bad):
+        """The predicate the score and the quality counts share."""
+        from backend.modules.pdb_client import is_usable_resolution
+
+        assert not is_usable_resolution(bad)
+        assert not is_usable_resolution(None)
+        assert is_usable_resolution(1.8)
+
     def test_nan_only_scores_zero(self):
         assert compute_pdb_evidence_score([float("nan")]) == 0.0
 

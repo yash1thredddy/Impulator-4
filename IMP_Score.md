@@ -45,7 +45,12 @@ FORMULA:
   IMP Score = Base Score x QED Multiplier
 
   Base Score = 0.45 x Efficiency + 0.15 x Distance + 0.10 x Angle
-             + 0.15 x Interference + 0.15 x PDB
+             + 0.15 x Interference + 0.15 x (1 - PDB)
+
+  The PDB term is INVERTED: strong structural evidence lowers the score.
+  It applies only when at least one structure reports a resolution; with
+  no usable structure the term is dropped and the other four weights are
+  divided by 0.85. See "Final Score Calculation" for the full rule.
 
   QED Multiplier = 0.75 + 0.25 x QED
 
