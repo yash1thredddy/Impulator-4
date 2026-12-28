@@ -58,8 +58,13 @@ def _get_connection_string() -> Optional[str]:
 
 
 def _get_container_name() -> str:
-    """Get Azure container name from environment."""
-    return os.getenv("AZURE_CONTAINER", "ddnavigator")
+    """Get Azure container name from environment.
+
+    The fallback must match backend Settings.AZURE_CONTAINER. A deployment
+    that sets only AZURE_CONNECTION_STRING relies on both defaults, so a
+    mismatch makes the backend write results the frontend cannot find.
+    """
+    return os.getenv("AZURE_CONTAINER", "impulator")
 
 
 def is_azure_configured() -> bool:
