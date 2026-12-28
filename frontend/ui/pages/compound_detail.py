@@ -36,6 +36,14 @@ from backend.modules.imp_presentation import (
     render_imp_range_bar_global,
     render_imp_range_bar_dynamic,
 )
+from backend.modules.imp_scoring import (
+    BASE_WEIGHT_WITHOUT_PDB,
+    WEIGHT_ANGLE,
+    WEIGHT_DISTANCE,
+    WEIGHT_EFFICIENCY,
+    WEIGHT_INTERFERENCE,
+    WEIGHT_PDB,
+)
 from frontend.services import (
     get_api_client,
     delete_from_cache,
@@ -57,6 +65,91 @@ from frontend.ui.components.query_descriptors import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Nominal IMP component weights, read from the scorer so the displayed weights
+# cannot drift from the ones actually applied.
+_IMP_COMPONENTS = (
+    ("Efficiency_Score", "Efficiency", WEIGHT_EFFICIENCY),
+    ("Distance_Score", "Distance", WEIGHT_DISTANCE),
+    ("Angle_Score", "Angle", WEIGHT_ANGLE),
+    ("Interference_Score", "Interference", WEIGHT_INTERFERENCE),
+    ("PDB_Score", "PDB Evidence", WEIGHT_PDB),
+)
+
+
+def _row_has_pdb_evidence(row) -> bool:
+    """Whether the PDB term applied to this row.
+
+    Mirrors has_pdb_evidence in backend.modules.imp_scoring: the term needs at
+    least one structure reporting a resolution.
+    """
+    if row is None:
+        # The HTML report builds its formula lines even when no row has a
+        # valid IMP score; treat that as no evidence rather than crashing
+        # before the download is produced.
+        return False
+    try:
+        n_structures = float(row.get("PDB_Num_Structures", 0) or 0)
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return (
+        n_structures > 0
+        and not pd.isna(row.get("PDB_Best_Resolution"))
+        and not pd.isna(row.get("PDB_Score"))
+    )
+
+
+def _imp_base_formula_lines(row, eff_s, dist_s, ang_s, int_s, pdb_s, wrap=None):
+    """Symbolic and substituted base-score formula for one row.
+
+    Built from the scorer's own constants and the row's evidence status, so it
+    shows the inverted PDB term, the current weights, and the 1/0.85 divisor
+    when the PDB term does not apply. `wrap` formats each substituted value,
+    allowing each caller to keep its own markup.
+    """
+    if wrap is None:
+        def wrap(value):
+            return f"{value:.3f}"
+
+    has_pdb = _row_has_pdb_evidence(row)
+    terms = (
+        ("Eff", WEIGHT_EFFICIENCY, eff_s),
+        ("Dist", WEIGHT_DISTANCE, dist_s),
+        ("Angle", WEIGHT_ANGLE, ang_s),
+        ("Interf", WEIGHT_INTERFERENCE, int_s),
+    )
+    symbolic = " + ".join(f"{w:.2f} x {name}" for name, w, _ in terms)
+    substituted = " + ".join(f"{w:.2f} x {wrap(v)}" for _, w, v in terms)
+
+    if has_pdb:
+        # Inverted: strong structural evidence lowers the score.
+        symbolic += f" + {WEIGHT_PDB:.2f} x (1 - PDB)"
+        substituted += f" + {WEIGHT_PDB:.2f} x (1 - {wrap(pdb_s)})"
+        return symbolic, substituted
+
+    note = "   [PDB omitted: no structure reports a resolution]"
+    symbolic = f"({symbolic}) / {BASE_WEIGHT_WITHOUT_PDB:.2f}{note}"
+    substituted = f"({substituted}) / {BASE_WEIGHT_WITHOUT_PDB:.2f}"
+    return symbolic, substituted
+
+
+def _imp_components_for_row(row):
+    """Component list with the weights that actually applied to this row.
+
+    With no usable structure the scorer drops the PDB term and divides the
+    other four by BASE_WEIGHT_WITHOUT_PDB. Printing a fixed "15%" would
+    misreport both the PDB row and the other four whenever that happens.
+    """
+    if _row_has_pdb_evidence(row):
+        return [
+            (col, name, f"{weight:.0%}") for col, name, weight in _IMP_COMPONENTS
+        ]
+    return [
+        (col, name, "omitted" if col == "PDB_Score"
+         else f"{weight / BASE_WEIGHT_WITHOUT_PDB:.2%}")
+        for col, name, weight in _IMP_COMPONENTS
+    ]
+
 
 # Import scipy for regression statistics
 from scipy import stats as scipy_stats  # noqa: E402
@@ -2036,7 +2129,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
                     f"{mean_mod:.2f}",
                     delta=f"Best: {mod_vals.max():.2f}",
                     delta_color="off",
-                    help="**Efficiency Modulus** = √(SEI² + BEI²)\nOverall efficiency magnitude. Higher = more efficient.\nThe best-in-class compound sets the distance benchmark for IMP scoring (20% weight).",
+                    help="**Efficiency Modulus** = √(SEI² + BEI²)\nOverall efficiency magnitude. Higher = more efficient.\nThe best-in-class compound sets the distance benchmark for IMP scoring (15% weight).",
                 )
 
             st.caption(
@@ -2463,7 +2556,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
 
 **Efficiency Plane Geometry:**
 - **Angle** (0–90°): Development trajectory. 45° = optimal balanced development. <35° = hydrophobic-biased (aggregation risk). >55° = polar-biased (permeability issues).
-- **Modulus** √(SEI² + BEI²): Overall efficiency magnitude. Best-in-class sets the distance benchmark (20% of IMP score).
+- **Modulus** √(SEI² + BEI²): Overall efficiency magnitude. Best-in-class sets the distance benchmark (15% of IMP score).
 
 **Outlier Detection:** IQR method flags compounds >Q3 + 1.5×IQR. Outliers in SEI/BEI → high efficiency Z-scores → high IMP Efficiency Score → higher IMP risk.
         """)
@@ -2985,7 +3078,7 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             st.metric(
                 "Distance",
                 f"{dist_score:.3f}" if pd.notna(dist_score) else "N/A",
-                help="Weight: 20%",
+                help="Weight: 15%",
             )
             if pd.notna(dist_score):
                 st.progress(max(0.0, min(1.0, float(dist_score))))
@@ -3002,7 +3095,7 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             st.metric(
                 "Angle Score",
                 f"{ang_score:.3f}" if pd.notna(ang_score) else "N/A",
-                help="Weight: 15%. A normalized [0,1] IMP penalty for how far the "
+                help="Weight: 10%. A normalized [0,1] IMP penalty for how far the "
                 "trajectory angle sits from the optimal 45° — this is NOT the angle "
                 "itself (the geometric angle in degrees is shown just below).",
             )
@@ -3051,7 +3144,7 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             st.metric(
                 "PDB Evidence",
                 f"{pdb_score:.3f}" if pd.notna(pdb_score) else "N/A",
-                help="Weight: 5%",
+                help="Weight: 15%, entered as (1 - score): strong structural evidence lowers the IMP score.",
             )
             if pd.notna(pdb_score):
                 st.progress(max(0.0, min(1.0, float(pdb_score))))
@@ -3101,12 +3194,19 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             ang_s = row.get("Angle_Score", 0)
             int_s = row.get("Interference_Score", 0)
             pdb_s = row.get("PDB_Score", 0)
+            _sym, _sub = _imp_base_formula_lines(
+                row, eff_s, dist_s, ang_s, int_s, pdb_s,
+                wrap=lambda v: (
+                    '<span style="color: #22c55e; font-weight: 600;">'
+                    f"{v:.3f}</span>"
+                ),
+            )
             st.markdown(
                 f"""
 <div style="background-color: var(--secondary-background-color); padding: 16px 20px; border-radius: 8px; font-family: 'Courier New', monospace; font-size: 0.95rem; line-height: 1.8; white-space: pre-wrap; word-wrap: break-word;">
 <span style="color: #3b82f6; font-weight: 600;">Base Score</span>
-  = 0.45 x Eff + 0.20 x Dist + 0.15 x Angle + 0.15 x Interf + 0.05 x PDB
-  = 0.45 x <span style="color: #22c55e; font-weight: 600;">{eff_s:.3f}</span> + 0.20 x <span style="color: #22c55e; font-weight: 600;">{dist_s:.3f}</span> + 0.15 x <span style="color: #22c55e; font-weight: 600;">{ang_s:.3f}</span> + 0.15 x <span style="color: #22c55e; font-weight: 600;">{int_s:.3f}</span> + 0.05 x <span style="color: #22c55e; font-weight: 600;">{pdb_s:.3f}</span>
+  = {_sym}
+  = {_sub}
   = <span style="color: #f59e0b; font-weight: 700;">{base_score:.3f}</span>
 
 <span style="color: #3b82f6; font-weight: 600;">QED Multiplier</span>
@@ -3772,10 +3872,10 @@ def _render_imp_score_analysis(df: pd.DataFrame) -> None:
 | Component | Weight | Description |
 |-----------|--------|-------------|
 | **Efficiency Outlier** | 45% | How exceptional are SEI and BEI metrics? |
-| **Distance to Best** | 20% | How close to the best performer? |
-| **Development Angle** | 15% | Is the compound balanced? 45° is optimal |
+| **Distance to Best** | 15% | How close to the best performer? |
+| **Development Angle** | 10% | Is the compound balanced? 45° is optimal |
 | **Assay Interference** | 15% | Scored flags / 5 (PAINS, Aggregator, Thiol, Redox, Fluorescence). BRENK/NIH display-only. |
-| **PDB Evidence** | 5% | Structural validation from crystallography |
+| **PDB Evidence** | 15% | Structural validation from crystallography. Entered inverted: strong evidence *lowers* the IMP score. Omitted (weights renormalized) when no structure reports a resolution. |
 
 **QED Multiplier:** `0.75 + 0.25 × QED`
 - Floor at 75% (even QED=0 retains most of score)
@@ -6772,13 +6872,7 @@ def _render_report_imp_score_calculation(df: pd.DataFrame) -> None:
     st.markdown("#### Step 2: Component Scores")
 
     component_data = []
-    components = [
-        ("Efficiency_Score", "Efficiency", "45%"),
-        ("Distance_Score", "Distance", "20%"),
-        ("Angle_Score", "Angle", "15%"),
-        ("Interference_Score", "Interference", "15%"),
-        ("PDB_Score", "PDB Evidence", "5%"),
-    ]
+    components = _imp_components_for_row(best_row)
 
     for col, name, weight in components:
         if col in best_row.index:
@@ -6831,12 +6925,20 @@ def _render_report_imp_score_calculation(df: pd.DataFrame) -> None:
         )
         pdb_s = best_row["PDB_Score"] if "PDB_Score" in best_row.index else 0
 
+        _sym2, _sub2 = _imp_base_formula_lines(
+            best_row, eff_s, dist_s, ang_s, int_s, pdb_s,
+            wrap=lambda v: (
+                '<span style="color: #2ca02c; font-weight: bold;">'
+                f"{v:.3f}</span>"
+            ),
+        )
+
         # Display as formatted text box (not code block to avoid scrolling)
         st.markdown(
             f"""
 <div style="background-color: var(--secondary-background-color); padding: 15px; border-radius: 8px; font-family: monospace; white-space: pre-wrap; color: var(--text-color);">
-<strong>Base Score</strong> = 0.45×Eff + 0.20×Dist + 0.15×Angle + 0.15×Interf + 0.05×PDB
-         = 0.45×<span style="color: #2ca02c; font-weight: bold;">{eff_s:.3f}</span> + 0.20×<span style="color: #2ca02c; font-weight: bold;">{dist_s:.3f}</span> + 0.15×<span style="color: #2ca02c; font-weight: bold;">{ang_s:.3f}</span> + 0.15×<span style="color: #2ca02c; font-weight: bold;">{int_s:.3f}</span> + 0.05×<span style="color: #2ca02c; font-weight: bold;">{pdb_s:.3f}</span>
+<strong>Base Score</strong> = {_sym2}
+         = {_sub2}
          = <span style="color: #2ca02c; font-weight: bold;">{base_score:.3f}</span>
 
 <strong>QED Value:</strong> <span style="color: #2ca02c; font-weight: bold;">{qed:.3f}</span>
@@ -7593,7 +7695,7 @@ def _render_report_pdb_evidence(df: pd.DataFrame, data: dict[str, Any]) -> None:
         <div style="background-color: #e3f2fd; padding: 15px; border-radius: 8px; border-left: 4px solid #1976d2; margin-top: 15px; color: #0d47a1;">
             <strong style="color: #0d47a1;">📊 Resolution Quality:</strong><br>
             High-resolution structures (&lt;2.0Å) provide the most reliable structural validation.
-            PDB Score component contributes 5% to final IMP score.
+            PDB Score component contributes 15% to final IMP score.
             <ul style="margin-top: 10px; margin-bottom: 5px; color: #0d47a1;">
                 <li><strong>⭐⭐⭐⭐⭐ High (&lt;2.0Å):</strong> Excellent resolution - high confidence in binding mode</li>
                 <li><strong>⭐⭐⭐ Medium (2-3Å):</strong> Good resolution - reliable structural information</li>
@@ -8251,13 +8353,7 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     # Build component scores table from best compound
     components_html = ""
     if best_row is not None:
-        components = [
-            ("Efficiency_Score", "Efficiency", "45%"),
-            ("Distance_Score", "Distance", "20%"),
-            ("Angle_Score", "Angle", "15%"),
-            ("Interference_Score", "Interference", "15%"),
-            ("PDB_Score", "PDB Evidence", "5%"),
-        ]
+        components = _imp_components_for_row(best_row)
         for col, name, weight in components:
             if col in best_row.index and not pd.isna(best_row[col]):
                 contrib_col = col.replace("_Score", "_Contribution")
@@ -8701,6 +8797,18 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     int_s_str = _fmt_cs("Interference_Score")
     pdb_s_str = _fmt_cs("PDB_Score")
 
+    # Formula lines built from the scorer's constants and this row's evidence
+    # status; the values are already formatted strings, so wrap passes through.
+    _sym3, _sub3 = _imp_base_formula_lines(
+        best_row,
+        eff_s_str,
+        dist_s_str,
+        ang_s_str,
+        int_s_str,
+        pdb_s_str,
+        wrap=lambda v: str(v),
+    )
+
     # Escape compound name for HTML
     safe_compound_name = html.escape(compound_name)
     smiles_display = html.escape(smiles[:60] + "..." if len(smiles) > 60 else smiles)
@@ -8855,10 +8963,8 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
 
     <h3>Final Calculation</h3>
     <div class="calc-box">
-<strong>Base Score</strong> = 0.45×Eff + 0.20×Dist + 0.15×Angle + 0.15×Interf + 0.05×PDB
-         = 0.45×{eff_s_str} + 0.20×{dist_s_str} + 0.15×{ang_s_str} + 0.15×{
-        int_s_str
-    } + 0.05×{pdb_s_str}
+<strong>Base Score</strong> = {_sym3}
+         = {_sub3}
          = {base_score_str}
 
 <strong>QED Value:</strong> {qed_val_str}
@@ -9079,7 +9185,7 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     <div class="info">
         <strong>📊 Resolution Quality:</strong><br>
         High-resolution structures (&lt;2.0Å) provide the most reliable structural validation.
-        PDB Score component contributes 5% to final IMP score.
+        PDB Score component contributes 15% to final IMP score.
         <ul style="margin-top: 10px; margin-bottom: 5px;">
             <li><strong>⭐⭐⭐⭐⭐ High (&lt;2.0Å):</strong> Excellent resolution - high confidence in binding mode</li>
             <li><strong>⭐⭐⭐ Medium (2-3Å):</strong> Good resolution - reliable structural information</li>

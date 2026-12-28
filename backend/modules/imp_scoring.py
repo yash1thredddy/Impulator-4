@@ -9,12 +9,13 @@ This module implements the IMP multi-criteria scoring system.
 
 **Components** (weights sum to 100%, no normalization):
 1. Efficiency Outlier Score - 45%
-2. Distance to Best-in-Class Score - 20%
-3. Development Angle Score - 15%
+2. Distance to Best-in-Class Score - 15%
+3. Development Angle Score - 10%
 4. Assay Interference Score - 15%
-5. PDB Structural Evidence Score - 5%
+5. PDB Structural Evidence Score - 15%
 
-When PDB is disabled, PDB_Score = 0 (max possible = 95% before QED).
+When PDB is disabled, PDB_Score = 0 and the other four weights are
+renormalized by 1/0.85 so scores remain comparable across runs.
 Final score includes QED multiplier for drug-likeness: 0.75 + 0.25 * QED
 
 **Efficiency Score Calculation**:
@@ -51,15 +52,36 @@ ProgressCallback = Callable[[float, str], None]
 # IMP Score Weight Constants (Direct Percentages - Sum to 100%)
 # =============================================================================
 
+# Weights follow the IMPs 2.0 manuscript's Experimental Section: distance,
+# angle and PDB are taken verbatim from it, interference keeps the value the
+# manuscript's prose implies but omits from its list, and efficiency carries the
+# remainder so the five sum to 1.00. PDB moved 0.05 -> 0.15 on 2026-12-23; it is
+# no longer a tiebreaker but a co-equal line of evidence, per the manuscript's
+# own four-evidence-line argument.
 WEIGHT_EFFICIENCY = 0.45      # Efficiency Outlier Score
-WEIGHT_DISTANCE = 0.20        # Distance to Best-in-Class Score
-WEIGHT_ANGLE = 0.15           # Development Angle Score
+WEIGHT_DISTANCE = 0.15        # Distance to Best-in-Class Score
+WEIGHT_ANGLE = 0.10           # Development Angle Score
 WEIGHT_INTERFERENCE = 0.15    # Assay Interference Score
-WEIGHT_PDB = 0.05             # PDB Structural Evidence Score
+WEIGHT_PDB = 0.15             # PDB Structural Evidence Score
+
+# Frozen weights for the deprecated calculate_imp_score_phase1() helper. It
+# documents the pre-2026-12-23 split and must keep producing those numbers, so
+# it reads these rather than the live constants above; changing a live weight
+# would otherwise silently change a "deprecated, unchanged" code path.
+LEGACY_PHASE1_WEIGHT_EFFICIENCY = 0.45
+LEGACY_PHASE1_WEIGHT_ANGLE = 0.15
+LEGACY_PHASE1_WEIGHT_DISTANCE = 0.20
 
 # QED Multiplier constants
 QED_MULTIPLIER_FLOOR = 0.75   # Minimum multiplier when QED=0
 QED_MULTIPLIER_SCALE = 0.25   # Additional multiplier per QED unit
+
+# Divisor applied to the base score when PDB integration is disabled, so the
+# remaining four components are renormalized to 1.00. Without it, the same
+# compound scores lower with PDB off than with PDB on, which is a toggle
+# artifact rather than evidence, and can move a compound across the 0.90
+# Exceptional IMP boundary.
+BASE_WEIGHT_WITHOUT_PDB = 1.0 - WEIGHT_PDB
 
 # Interference flag columns COUNTED in score (BRENK and NIH are display-only)
 INTERFERENCE_FLAG_COLUMNS = [
@@ -163,7 +185,7 @@ def calculate_efficiency_outlier_score(
 
 def calculate_angle_score(angles: pd.Series, optimal_angle: float = 45.0) -> pd.Series:
     """
-    Component 2: Development Angle Score (15% raw weight).
+    Component 2: Development Angle Score (10% weight).
 
     An angle of 45deg represents optimal balance between surface efficiency
     and binding efficiency.
@@ -191,7 +213,7 @@ def calculate_distance_to_best_score(
     modulus_column: str = 'Modulus_SEI_BEI'
 ) -> pd.Series:
     """
-    Component 3: Distance to Best-in-Class Score (20% raw weight).
+    Component 3: Distance to Best-in-Class Score (15% weight).
 
     Measures how close each compound is to the best-performing compound.
 
@@ -369,36 +391,33 @@ def _assemble_pdb_results(
     Returns:
         Dict with pdb_score, num_structures, quality counts, pdb_ids, resolutions
     """
-    from backend.modules.pdb_client import classify_resolution_quality
+    from backend.modules.pdb_client import (
+        classify_resolution_quality,
+        compute_pdb_evidence_score,
+        is_usable_resolution,
+    )
 
     resolutions: list = []
     quality_classes: list[str] = []
-    quality_multipliers: list[float] = []
 
     for pid in pdb_ids:
         detail = cache.get(pid.upper(), {})
         resolution = detail.get("resolution")
-        if resolution is not None:
+        if is_usable_resolution(resolution):
             resolutions.append(resolution)
-            quality_class, quality_mult = classify_resolution_quality(resolution)
+            quality_class, _ = classify_resolution_quality(resolution)
             quality_classes.append(quality_class)
-            quality_multipliers.append(quality_mult)
         else:
+            # Same predicate the score uses, so PDB_High_Quality cannot report
+            # structures that the score and best-resolution field leave out.
             resolutions.append(None)
             quality_classes.append("N/A")
-            quality_multipliers.append(0.0)
 
     num_high = sum(1 for q in quality_classes if q == "***")
     num_medium = sum(1 for q in quality_classes if q == "**")
     num_poor = sum(1 for q in quality_classes if q == "*")
-    num_with_resolution = num_high + num_medium + num_poor
 
-    if num_with_resolution == 0:
-        pdb_score = 0.0
-    else:
-        base_score = min(num_with_resolution / 5.0, 1.0)
-        quality_weighted = sum(quality_multipliers) / num_with_resolution
-        pdb_score = (base_score + quality_weighted) / 2.0
+    pdb_score = compute_pdb_evidence_score(resolutions)
 
     return {
         "pdb_score": pdb_score,
@@ -483,7 +502,7 @@ async def calculate_pdb_evidence_score(
     progress_callback: ProgressCallback | None = None
 ) -> pd.DataFrame:
     """
-    Component 5: PDB Structural Evidence Score (5% raw weight).
+    Component 5: PDB Structural Evidence Score (15% weight).
 
     Query RCSB PDB for experimental structures of the compound or close analogs.
     Uses asyncio.gather with Semaphore(5) for concurrent PDB queries (D-24).
@@ -499,8 +518,9 @@ async def calculate_pdb_evidence_score(
         DataFrame with added PDB columns
 
     Example:
-        Compound with PDB hit (exact ligand match): pdb_score = 1.0
-        Compound with no PDB data: pdb_score = 0.0
+        Compound with 20+ resolved structures, all better than 2.0 A, best
+        at or below 1.5 A: pdb_score = 1.0
+        Compound with no resolved PDB structures: pdb_score = 0.0
     """
     df = df.copy()
 
@@ -578,8 +598,19 @@ async def calculate_pdb_evidence_score(
         lambda s: ",".join(pdb_results.get(s, {}).get('pdb_ids', []))
     )
 
+    # Same predicate the score and the quality counts use, so a NaN cannot
+    # stand as the best resolution on record.
+    from backend.modules.pdb_client import is_usable_resolution
+
     df['PDB_Best_Resolution'] = df['SMILES'].map(
-        lambda s: min([r for r in pdb_results.get(s, {}).get('resolutions', []) if r is not None], default=np.nan)
+        lambda s: min(
+            [
+                r
+                for r in pdb_results.get(s, {}).get('resolutions', [])
+                if is_usable_resolution(r)
+            ],
+            default=np.nan,
+        )
     )
 
     total_structures = sum([result['num_structures'] for result in pdb_results.values()])
@@ -599,14 +630,15 @@ async def calculate_imp_score(
 
     Weights (sum to 100%, no normalization):
     - Efficiency: 45%
-    - Distance: 20%
-    - Angle: 15%
+    - Distance: 15%
+    - Angle: 10%
     - Interference: 15%
-    - PDB: 5%
+    - PDB: 15%
 
     QED Multiplier: 0.75 + 0.25 * QED
 
-    When use_pdb=False, PDB_Score = 0 (max possible = 95% before QED).
+    When use_pdb=False, PDB_Score = 0 and the remaining four weights are
+    renormalized by 1/0.85, so the attainable range stays 0-1 either way.
 
     Args:
         client: httpx.AsyncClient instance for PDB API calls
@@ -623,11 +655,15 @@ async def calculate_imp_score(
         - efficiency_score=0.88, distance_score=0.75, angle_score=0.67,
           interference_score=0.4, pdb_score=1.0, QED=0.65
 
-        Raw score = (0.88 * 0.45) + (0.75 * 0.20) + (0.67 * 0.15) + (0.4 * 0.15) + (1.0 * 0.05)
-                  = 0.396 + 0.15 + 0.1005 + 0.06 + 0.05 = 0.7565
+        The PDB term is inverted -- pdb_score=1.0 is ideal structural evidence
+        and so contributes nothing to the artifact probability:
+
+        Raw score = (0.88 * 0.45) + (0.75 * 0.15) + (0.67 * 0.10) + (0.4 * 0.15)
+                    + ((1 - 1.0) * 0.15)
+                  = 0.396 + 0.1125 + 0.067 + 0.06 + 0.0 = 0.6355
 
         QED multiplier = 0.75 + 0.25 * 0.65 = 0.9125
-        Final IMP score = 0.7565 * 0.9125 = 0.690
+        Final IMP score = 0.6355 * 0.9125 = 0.580
     """
     df = df.copy()
 
@@ -650,25 +686,70 @@ async def calculate_imp_score(
     # PDB evidence score (async -- network I/O)
     df = await calculate_pdb_evidence_score(client, df, use_pdb=use_pdb, progress_callback=progress_callback)
 
-    # Calculate base score (direct weights, no normalization)
+    # The IMP score is a FALSE-POSITIVE probability: higher = more likely an
+    # artifact. The other four components are suspicion signals, but structural
+    # evidence is the opposite -- an experimentally observed target:ligand
+    # complex is the strongest available confirmation that a compound binds
+    # something real. It therefore enters as (1 - PDB_Score), so strong evidence
+    # pulls the score DOWN. Adding PDB_Score directly (the behaviour before
+    # 2026-12-28) made crystallographic validation raise the artifact
+    # probability, contradicting both the definition of the score and the
+    # stated purpose of the component.
+    #
+    # Absence of structures is NOT evidence of an artifact: most natural
+    # products have never been crystallised, and penalising that would make the
+    # component a proxy for research attention. A compound with no usable
+    # structure therefore has the PDB term omitted entirely and the remaining
+    # four weights renormalized, exactly as when use_pdb=False. "Usable" means
+    # at least one structure reporting a resolution; entries without one
+    # (certain cryo-EM and NMR depositions) are evidence that cannot be
+    # assessed, not evidence of absence.
+    if use_pdb:
+        # PDB_Score.notna() is defence in depth: the mapping above defaults to
+        # 0.0, so a NaN should be unreachable, but (1 - NaN) would propagate
+        # into IMP_Base_Score and break the [0.0, 1.0] contract. Treating it as
+        # absent degrades to the neutral path instead of emitting NaN.
+        has_pdb_evidence = (
+            (df['PDB_Num_Structures'] > 0)
+            & df['PDB_Best_Resolution'].notna()
+            & df['PDB_Score'].notna()
+        )
+    else:
+        has_pdb_evidence = pd.Series(False, index=df.index)
+
+    # Per-row: 1.00 where the PDB term applies, 0.85 where it is omitted.
+    weight_divisor = np.where(has_pdb_evidence, 1.0, BASE_WEIGHT_WITHOUT_PDB)
+    # Clipped at point of use like every other component (see the efficiency,
+    # distance and interference scorers). compute_pdb_evidence_score already
+    # bounds its output, but IMP_Final_Score itself is never clamped, so it
+    # stays inside [0, 1] only while each term honours its own range.
+    pdb_term = np.where(
+        has_pdb_evidence,
+        WEIGHT_PDB * (1.0 - df['PDB_Score'].clip(0.0, 1.0)),
+        0.0,
+    )
+
     df['IMP_Base_Score'] = (
         WEIGHT_EFFICIENCY * df['Efficiency_Score'] +
         WEIGHT_DISTANCE * df['Distance_Score'] +
         WEIGHT_ANGLE * df['Angle_Score'] +
         WEIGHT_INTERFERENCE * df['Interference_Score'] +
-        WEIGHT_PDB * df['PDB_Score']
-    )
+        pdb_term
+    ) / weight_divisor
 
     # Apply QED multiplier
     df['QED_Multiplier'] = QED_MULTIPLIER_FLOOR + QED_MULTIPLIER_SCALE * df['QED']
     df['IMP_Final_Score'] = df['IMP_Base_Score'] * df['QED_Multiplier']
 
-    # Calculate individual contributions (after QED)
-    df['Efficiency_Contribution'] = WEIGHT_EFFICIENCY * df['Efficiency_Score'] * df['QED_Multiplier']
-    df['Angle_Contribution'] = WEIGHT_ANGLE * df['Angle_Score'] * df['QED_Multiplier']
-    df['Distance_Contribution'] = WEIGHT_DISTANCE * df['Distance_Score'] * df['QED_Multiplier']
-    df['Interference_Contribution'] = WEIGHT_INTERFERENCE * df['Interference_Score'] * df['QED_Multiplier']
-    df['PDB_Contribution'] = WEIGHT_PDB * df['PDB_Score'] * df['QED_Multiplier']
+    # Calculate individual contributions (after QED and renormalization)
+    df['Efficiency_Contribution'] = WEIGHT_EFFICIENCY * df['Efficiency_Score'] * df['QED_Multiplier'] / weight_divisor
+    df['Angle_Contribution'] = WEIGHT_ANGLE * df['Angle_Score'] * df['QED_Multiplier'] / weight_divisor
+    df['Distance_Contribution'] = WEIGHT_DISTANCE * df['Distance_Score'] * df['QED_Multiplier'] / weight_divisor
+    df['Interference_Contribution'] = WEIGHT_INTERFERENCE * df['Interference_Score'] * df['QED_Multiplier'] / weight_divisor
+    # Note the inversion: this is how much the compound's structural-evidence
+    # standing adds to its artifact probability, so it falls to 0.0 for a
+    # strongly validated compound and is exactly 0.0 where the term is omitted.
+    df['PDB_Contribution'] = pdb_term * df['QED_Multiplier'] / weight_divisor
 
     df['QED_Impact'] = df['IMP_Final_Score'] - df['IMP_Base_Score']
 
@@ -684,7 +765,8 @@ def calculate_imp_score_phase1(  # pragma: no cover
 
     Calculate IMP score using Phase 1 components (1-3) only.
 
-    Phase 1 weights (raw -> normalized):
+    Phase 1 weights, frozen at their pre-2026-12-23 values and independent of
+    the live WEIGHT_* constants (raw -> normalized):
     - Efficiency: 45% -> 56.25%
     - Angle: 15% -> 18.75%
     - Distance: 20% -> 25%
@@ -710,12 +792,20 @@ def calculate_imp_score_phase1(  # pragma: no cover
     df['Distance_Score'] = calculate_distance_to_best_score(df)
 
     if use_normalized_weights:
-        total_phase1_weight = WEIGHT_EFFICIENCY + WEIGHT_ANGLE + WEIGHT_DISTANCE
-        w1 = WEIGHT_EFFICIENCY / total_phase1_weight
-        w2 = WEIGHT_ANGLE / total_phase1_weight
-        w3 = WEIGHT_DISTANCE / total_phase1_weight
+        total_phase1_weight = (
+            LEGACY_PHASE1_WEIGHT_EFFICIENCY
+            + LEGACY_PHASE1_WEIGHT_ANGLE
+            + LEGACY_PHASE1_WEIGHT_DISTANCE
+        )
+        w1 = LEGACY_PHASE1_WEIGHT_EFFICIENCY / total_phase1_weight
+        w2 = LEGACY_PHASE1_WEIGHT_ANGLE / total_phase1_weight
+        w3 = LEGACY_PHASE1_WEIGHT_DISTANCE / total_phase1_weight
     else:
-        w1, w2, w3 = WEIGHT_EFFICIENCY, WEIGHT_ANGLE, WEIGHT_DISTANCE
+        w1, w2, w3 = (
+            LEGACY_PHASE1_WEIGHT_EFFICIENCY,
+            LEGACY_PHASE1_WEIGHT_ANGLE,
+            LEGACY_PHASE1_WEIGHT_DISTANCE,
+        )
 
     df['IMP_Base_Score'] = (
         w1 * df['Efficiency_Score'] +
