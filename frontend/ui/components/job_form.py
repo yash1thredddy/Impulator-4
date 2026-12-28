@@ -1,4 +1,4 @@
-"""Job submission form component for IMPULATOR.
+"""Job submission form component for DDNavigator.
 
 Provides the input form for submitting new compound analysis jobs.
 """

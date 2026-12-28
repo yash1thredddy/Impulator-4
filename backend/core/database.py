@@ -36,7 +36,7 @@ def get_engine() -> Engine:
                     pool_pre_ping=True,
                     echo=settings.DB_ECHO,
                     connect_args={
-                        "application_name": "impulator",
+                        "application_name": "ddnavigator",
                         "options": "-c statement_timeout=60000 -c idle_in_transaction_session_timeout=30000",
                         # psycopg 3: never prepare server-side. Prod uses the Supabase
                         # transaction pooler (6543), which breaks prepared statements.

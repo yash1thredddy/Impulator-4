@@ -1,10 +1,10 @@
-"""Custom exceptions for IMPULATOR frontend.
+"""Custom exceptions for DDNavigator frontend.
 
 This module defines a hierarchy of exceptions for better error handling
 and more informative error messages.
 
 Exception Hierarchy:
-    ImpulatorError (base)
+    DDNavigatorError (base)
     ├── InvalidSMILESError
     ├── ProcessingError
     ├── FileValidationError
@@ -18,8 +18,8 @@ Exception Hierarchy:
 """
 
 
-class ImpulatorError(Exception):
-    """Base exception for IMPULATOR.
+class DDNavigatorError(Exception):
+    """Base exception for DDNavigator.
 
     All custom exceptions in this application should inherit from this class.
     This allows catching all application-specific errors with a single except clause.
@@ -27,20 +27,20 @@ class ImpulatorError(Exception):
     Example:
         >>> try:
         ...     risky_operation()
-        ... except ImpulatorError as e:
+        ... except DDNavigatorError as e:
         ...     handle_error(e)
     """
 
-    def __init__(self, message: str = "An error occurred in IMPULATOR"):
+    def __init__(self, message: str = "An error occurred in DDNavigator"):
         self.message = message
         super().__init__(self.message)
 
 
 # Backwards compatibility alias
-MolecularCalculatorError = ImpulatorError
+MolecularCalculatorError = DDNavigatorError
 
 
-class InvalidSMILESError(ImpulatorError):
+class InvalidSMILESError(DDNavigatorError):
     """Raised when a SMILES string is invalid.
 
     This exception includes the invalid SMILES string for debugging purposes.
@@ -65,7 +65,7 @@ class InvalidSMILESError(ImpulatorError):
         return f"InvalidSMILESError(smiles={self.smiles!r}, message={self.message!r})"
 
 
-class ProcessingError(ImpulatorError):
+class ProcessingError(DDNavigatorError):
     """Raised when compound processing fails.
 
     This can occur during similarity search, efficiency metric calculation,
@@ -94,7 +94,7 @@ class ProcessingError(ImpulatorError):
         super().__init__(message)
 
 
-class FileValidationError(ImpulatorError):
+class FileValidationError(DDNavigatorError):
     """Raised when file validation fails.
 
     This can occur for various reasons:
@@ -115,7 +115,7 @@ class FileValidationError(ImpulatorError):
         super().__init__(message)
 
 
-class ConversionError(ImpulatorError):
+class ConversionError(DDNavigatorError):
     """Raised when chemical format conversion fails.
 
     This can occur when converting between formats like:
@@ -150,7 +150,7 @@ class ConversionError(ImpulatorError):
         super().__init__(message)
 
 
-class APIError(ImpulatorError):
+class APIError(DDNavigatorError):
     """Raised when an external API call fails.
 
     This is the base class for API-related errors.
@@ -202,7 +202,7 @@ class RateLimitError(APIError):
 
 
 # Job-related exceptions
-class JobError(ImpulatorError):
+class JobError(DDNavigatorError):
     """Base exception for job-related errors.
 
     Attributes:
@@ -259,7 +259,7 @@ class JobCancelledError(JobError):
         super().__init__(message, job_id=job_id)
 
 
-class BackendUnavailableError(ImpulatorError):
+class BackendUnavailableError(DDNavigatorError):
     """Raised when the backend API is unavailable.
 
     Example:

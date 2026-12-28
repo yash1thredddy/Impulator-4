@@ -3,7 +3,7 @@ PubChem PUG REST API Endpoint Exploration & Benchmark.
 
 Tests PubChem endpoints for similarity search, compound properties,
 and bioactivity data. Evaluates PubChem as a complementary data source
-alongside ChEMBL in IMPULATOR.
+alongside ChEMBL in DDNavigator.
 
 Endpoints tested:
   1. Similarity search (fastsimilarity_2d)

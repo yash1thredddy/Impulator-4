@@ -1,4 +1,4 @@
-"""Sidebar component for IMPULATOR.
+"""Sidebar component for DDNavigator.
 
 Displays active jobs with independent polling (no full page rerun).
 Uses @st.fragment for partial updates of the jobs section.
@@ -88,48 +88,19 @@ def _mark_completed_jobs_viewed() -> None:
 
 
 def _render_sidebar_logo() -> None:
-    """Render the IMPULATOR logo in the sidebar — uses PNG logos with theme detection."""
-    static_dir = Path(__file__).parent.parent.parent / "static"
-    light_path = static_dir / "Imp_Logo_Light.png"
-    dark_path = static_dir / "Imp_Logo_Dark.png"
-
-    light_b64 = ""
-    dark_b64 = ""
-    if light_path.exists():
-        light_b64 = base64.b64encode(light_path.read_bytes()).decode()
-    if dark_path.exists():
-        dark_b64 = base64.b64encode(dark_path.read_bytes()).decode()
-
-    if light_b64 and dark_b64:
-        st.html(
-            f"""
-            <div id="sidebar-logo" style="text-align:center;padding:8px 0;max-height:90px;overflow:hidden;">
-                <img id="logo-l" src="data:image/png;base64,{light_b64}"
-                     style="width:100%;max-width:260px;object-fit:contain;display:none;">
-                <img id="logo-d" src="data:image/png;base64,{dark_b64}"
-                     style="width:100%;max-width:260px;object-fit:contain;display:none;">
-            </div>
-            <script>
-            (function() {{
-                function update() {{
-                    var app = document.querySelector('[data-testid="stSidebar"]');
-                    if (!app) return;
-                    var bg = getComputedStyle(app).backgroundColor;
-                    var m = bg.match(/\\d+/g);
-                    var dark = m && (0.299*m[0] + 0.587*m[1] + 0.114*m[2]) < 128;
-                    document.getElementById('logo-l').style.display = dark ? 'none' : 'block';
-                    document.getElementById('logo-d').style.display = dark ? 'block' : 'none';
-                }}
-                update();
-                setInterval(update, 1000);
-            }})();
-            </script>
-            """,
-            unsafe_allow_javascript=True,
-        )
-    else:
-        st.markdown("## IMPULATOR")
-        st.markdown("*IMP Navigator*")
+    """Render the DDNavigator logo in the sidebar. One colour, no theme detection."""
+    logo_path = Path(__file__).parent.parent.parent / "static" / "DDN_Logo.png"
+    if not logo_path.exists():
+        st.markdown("### DDNavigator")
+        return
+    logo_b64 = base64.b64encode(logo_path.read_bytes()).decode()
+    st.markdown(
+        f'<div style="text-align:center;padding:8px 0;max-height:90px;overflow:hidden;">'
+        f'<img src="data:image/png;base64,{logo_b64}" '
+        f'style="width:100%;max-width:260px;object-fit:contain;" alt="DDNavigator">'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_sidebar() -> None:

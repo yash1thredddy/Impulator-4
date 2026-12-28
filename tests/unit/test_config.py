@@ -22,7 +22,7 @@ class TestSettingsDefaults:
         with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
             settings = Settings(_env_file=None)
 
-        assert settings.APP_NAME == "Impulator"
+        assert settings.APP_NAME == "DDNavigator"
 
     def test_default_app_version(self):
         """Test default application version."""
@@ -315,7 +315,7 @@ class TestAzureSettings:
         with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
             settings = Settings(_env_file=None)
 
-        assert settings.AZURE_CONTAINER == "impulator"
+        assert settings.AZURE_CONTAINER == "ddnavigator"
 
     def test_azure_connection_string_empty_default(self):
         """Test Azure connection string is empty by default."""

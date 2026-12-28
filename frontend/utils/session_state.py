@@ -1,4 +1,4 @@
-"""Session state management for IMPULATOR frontend.
+"""Session state management for DDNavigator frontend.
 
 This module provides centralized session state management for Streamlit,
 with features like:
@@ -49,7 +49,7 @@ class ActiveJob:
 
 
 class SessionState:
-    """Centralized session state management for IMPULATOR.
+    """Centralized session state management for DDNavigator.
 
     This class provides a clean interface for managing Streamlit session state.
     It handles initialization, access, and cleanup of session state values.

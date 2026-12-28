@@ -1,5 +1,5 @@
 """
-Chemistry modules for IMPULATOR.
+Chemistry modules for DDNavigator.
 Decoupled from Streamlit for backend use.
 
 Imports are lazy — submodules are loaded on first access, not at package import.

@@ -31,6 +31,7 @@ from backend.modules.pdb_client import (
     _record_failure,
     _record_success,
     classify_resolution_quality,
+    compute_pdb_evidence_score,
     create_pdb_client,
     get_batch_structure_resolutions,
     get_batch_structure_resolutions_graphql,
@@ -369,7 +370,9 @@ class TestGetPDBEvidenceScore:
             ):
                 result = await get_pdb_evidence_score(client, "CCO")
 
-        assert result["pdb_score"] == 1.0
+        # Three-term formula: abundance has not saturated at 5 structures, so a
+        # perfect-quality set of 5 scores below 1.0 (abundance saturates at 20).
+        assert result["pdb_score"] == pytest.approx(0.8354, abs=1e-4)
         assert result["num_structures"] == 5
         assert result["num_high_quality"] == 5
 
@@ -415,6 +418,63 @@ class TestGetPDBEvidenceScore:
 
         assert result["pdb_score"] == 0.0
         assert result["num_structures"] == 2
+
+
+class TestComputePDBEvidenceScore:
+    """Tests for the three-term PDB Structural Evidence Score."""
+
+    def test_no_resolutions_scores_zero(self):
+        assert compute_pdb_evidence_score([]) == 0.0
+
+    def test_unresolved_entries_score_zero(self):
+        """Cryo-EM/NMR entries without a resolution are excluded, not zeroed."""
+        assert compute_pdb_evidence_score([None, None]) == 0.0
+
+    def test_unresolved_entries_excluded_from_terms(self):
+        """A None alongside two resolved entries scores as the two resolved ones."""
+        assert compute_pdb_evidence_score([1.5, None, 1.9]) == pytest.approx(
+            compute_pdb_evidence_score([1.5, 1.9])
+        )
+
+    def test_single_excellent_structure_beats_single_poor(self):
+        """The best-resolution term rewards one high-quality structure."""
+        assert compute_pdb_evidence_score([1.3]) == pytest.approx(0.6911, abs=1e-4)
+        assert compute_pdb_evidence_score([3.5]) == pytest.approx(0.1411, abs=1e-4)
+
+    def test_abundance_discriminates_past_five_structures(self):
+        """Old formula saturated at 5; the log transform keeps discriminating."""
+        five = compute_pdb_evidence_score([1.8] * 5)
+        twenty = compute_pdb_evidence_score([1.8] * 20)
+        assert twenty > five
+
+    def test_saturates_at_twenty_structures(self):
+        """Score reaches 1.0 only with abundance, quality, and resolution maxed."""
+        assert compute_pdb_evidence_score([1.4] + [1.7] * 19) == pytest.approx(1.0)
+
+    def test_poor_only_set_does_not_floor_at_half(self):
+        """Old quality term floored at 0.5 for poor-resolution-only structures."""
+        assert compute_pdb_evidence_score([3.5] * 5) < 0.5
+
+    def test_mixed_quality(self):
+        assert compute_pdb_evidence_score([1.5, 2.5, 3.5]) == pytest.approx(
+            0.5488, abs=1e-4
+        )
+
+    def test_score_is_bounded(self):
+        for resolutions in ([0.5] * 50, [9.9] * 50, [1.0], [8.0]):
+            score = compute_pdb_evidence_score(resolutions)
+            assert 0.0 <= score <= 1.0
+
+    def test_weights_sum_to_one(self):
+        from backend.modules.pdb_client import (
+            PDB_WEIGHT_ABUNDANCE,
+            PDB_WEIGHT_BEST_RESOLUTION,
+            PDB_WEIGHT_QUALITY,
+        )
+
+        assert (
+            PDB_WEIGHT_ABUNDANCE + PDB_WEIGHT_QUALITY + PDB_WEIGHT_BEST_RESOLUTION
+        ) == pytest.approx(1.0)
 
 
 # ---------------------------------------------------------------------------

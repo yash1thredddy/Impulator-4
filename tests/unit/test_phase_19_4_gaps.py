@@ -254,8 +254,8 @@ class TestFE09FrontendConfigLimitsMatchBackend:
 
     def test_max_smiles_length_matches_backend(self):
         """MAX_SMILES_LENGTH must equal backend SmilesString max_length (5000) — FE-09/D-48."""
-        from frontend.config.settings import ImpulatorConfig
-        cfg = ImpulatorConfig()
+        from frontend.config.settings import DDNavigatorConfig
+        cfg = DDNavigatorConfig()
         assert cfg.MAX_SMILES_LENGTH == 5000, (
             f"Frontend MAX_SMILES_LENGTH={cfg.MAX_SMILES_LENGTH} but backend "
             f"SmilesString max_length=5000 — FE-09/D-48"
@@ -263,8 +263,8 @@ class TestFE09FrontendConfigLimitsMatchBackend:
 
     def test_max_compound_name_length_matches_backend(self):
         """MAX_COMPOUND_NAME_LENGTH must equal backend CompoundName max_length (255) — FE-09/D-49."""
-        from frontend.config.settings import ImpulatorConfig
-        cfg = ImpulatorConfig()
+        from frontend.config.settings import DDNavigatorConfig
+        cfg = DDNavigatorConfig()
         assert cfg.MAX_COMPOUND_NAME_LENGTH == 255, (
             f"Frontend MAX_COMPOUND_NAME_LENGTH={cfg.MAX_COMPOUND_NAME_LENGTH} "
             f"but backend CompoundName max_length=255 — FE-09/D-49"
@@ -280,8 +280,8 @@ class TestFE10FrontendAppVersion:
 
     def test_frontend_app_version_is_2_2_0_dev(self):
         """APP_VERSION must be '2.2.0-dev' in frontend config — FE-10/D-47."""
-        from frontend.config.settings import ImpulatorConfig
-        cfg = ImpulatorConfig()
+        from frontend.config.settings import DDNavigatorConfig
+        cfg = DDNavigatorConfig()
         assert cfg.APP_VERSION == "2.2.0-dev", (
             f"Frontend APP_VERSION='{cfg.APP_VERSION}', expected '2.2.0-dev' — FE-10/D-47"
         )
@@ -428,13 +428,13 @@ class TestFE15CompoundServiceAsyncWithHttpx:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestFE16GetActiveJobsReturnsNoneOnError:
-    """FE-16: ImpulatorAPIClient.get_active_jobs() must return None on error, not []."""
+    """FE-16: DDNavigatorAPIClient.get_active_jobs() must return None on error, not []."""
 
     def test_get_active_jobs_source_has_no_empty_list_return_on_exception(self):
         """get_active_jobs must not return [] on RequestException — FE-16/D-28."""
-        from frontend.services.backend_client import ImpulatorAPIClient
+        from frontend.services.backend_client import DDNavigatorAPIClient
 
-        src = inspect.getsource(ImpulatorAPIClient.get_active_jobs)
+        src = inspect.getsource(DDNavigatorAPIClient.get_active_jobs)
         # Look for "return []" patterns — these must not exist; only "return None" allowed
         lines = src.splitlines()
         for i, line in enumerate(lines):
@@ -448,9 +448,9 @@ class TestFE16GetActiveJobsReturnsNoneOnError:
 
     def test_get_active_jobs_return_type_annotation_is_optional(self):
         """get_active_jobs return type must be Optional[list[dict]] not list[dict] — FE-16/D-28."""
-        from frontend.services.backend_client import ImpulatorAPIClient
+        from frontend.services.backend_client import DDNavigatorAPIClient
 
-        hints = ImpulatorAPIClient.get_active_jobs.__annotations__
+        hints = DDNavigatorAPIClient.get_active_jobs.__annotations__
         return_annotation = hints.get("return", "")
         annotation_str = str(return_annotation)
         assert "None" in annotation_str or "Optional" in annotation_str, (
@@ -611,20 +611,20 @@ class TestFE19ReportCacheEviction:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestFE20DeadCodeRemoved:
-    """FE-20: list_compounds() and poll_job_until_complete() must be removed from ImpulatorAPIClient."""
+    """FE-20: list_compounds() and poll_job_until_complete() must be removed from DDNavigatorAPIClient."""
 
     def test_list_compounds_method_removed(self):
-        """ImpulatorAPIClient.list_compounds must not exist — FE-20/D-73."""
-        from frontend.services.backend_client import ImpulatorAPIClient
-        assert not hasattr(ImpulatorAPIClient, "list_compounds"), (
+        """DDNavigatorAPIClient.list_compounds must not exist — FE-20/D-73."""
+        from frontend.services.backend_client import DDNavigatorAPIClient
+        assert not hasattr(DDNavigatorAPIClient, "list_compounds"), (
             "list_compounds() is dead code (replaced by get_compounds_from_db) "
-            "and must be removed from ImpulatorAPIClient — FE-20/D-73"
+            "and must be removed from DDNavigatorAPIClient — FE-20/D-73"
         )
 
     def test_poll_job_until_complete_method_removed(self):
-        """ImpulatorAPIClient.poll_job_until_complete must not exist — FE-20/D-53."""
-        from frontend.services.backend_client import ImpulatorAPIClient
-        assert not hasattr(ImpulatorAPIClient, "poll_job_until_complete"), (
+        """DDNavigatorAPIClient.poll_job_until_complete must not exist — FE-20/D-53."""
+        from frontend.services.backend_client import DDNavigatorAPIClient
+        assert not hasattr(DDNavigatorAPIClient, "poll_job_until_complete"), (
             "poll_job_until_complete() blocks the Streamlit session thread and "
             "must be removed — FE-20/D-53"
         )

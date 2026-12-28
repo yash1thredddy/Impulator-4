@@ -23,7 +23,7 @@ def test_import_backend_client_without_streamlit():
     sys.modules.pop("frontend.services", None)
     sys.modules.pop("frontend.services.backend_client", None)
     module = importlib.import_module("frontend.services.backend_client")
-    assert hasattr(module, "ImpulatorAPIClient")
+    assert hasattr(module, "DDNavigatorAPIClient")
 
 
 def test_get_engine_uses_fresh_settings_after_env_change():

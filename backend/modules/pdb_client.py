@@ -3,11 +3,13 @@ RCSB PDB Client Module (Async)
 
 Provides integration with RCSB Protein Data Bank for structural evidence scoring.
 
-Component 4 of IMP scoring: PDB Structural Evidence Score (5% weight)
+Component 5 of IMP scoring: PDB Structural Evidence Score.
 - Query PDB for compound or close analogs
 - Extract resolution data (X-ray crystallography quality)
 - Count structures with binding affinity data
-- Score based on structural validation
+- Score structural validation as a three-term weighted sum
+  (abundance, high-quality fraction, best resolution); see
+  compute_pdb_evidence_score and IMP_Score.md for the definition.
 
 Resolution Quality Classes:
 - *** Best: < 2.0 A (high confidence)
@@ -19,7 +21,9 @@ Circuit breaker helpers are self-contained (no imports from api_client.py).
 """
 
 import asyncio
+import math
 import time
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
@@ -45,6 +49,31 @@ DATA_API_URL = "https://data.rcsb.org/rest/v1/core"
 GRAPHQL_URL = "https://data.rcsb.org/graphql"
 
 DEFAULT_SIMILARITY_THRESHOLD = 0.9
+
+# --------------------------------------------------------------------------- #
+# PDB Evidence Score parameters
+#
+# Three-term weighted sum, per the manuscript's Experimental Section. Replaces
+# the earlier (abundance + mean quality multiplier) / 2 formulation, which
+# saturated at 5 structures and floored the quality term at 0.5 for a set of
+# poor-resolution-only structures.
+# --------------------------------------------------------------------------- #
+
+PDB_WEIGHT_ABUNDANCE = 0.40          # Abundance of structural evidence
+PDB_WEIGHT_QUALITY = 0.35            # Fraction of high-quality structures
+PDB_WEIGHT_BEST_RESOLUTION = 0.25    # Best single structure
+
+# Abundance uses a log transform that reaches 1.0 at this many resolved
+# structures, so marginal evidentiary value diminishes past that point.
+PDB_ABUNDANCE_SATURATION = 20
+
+# Quality term counts structures better than this resolution (the *** band).
+PDB_HIGH_QUALITY_CUTOFF = 2.0
+
+# Best-resolution term is 1.0 at or below BEST, 0.0 at or above FLOOR, and
+# linear in between.
+PDB_RESOLUTION_BEST = 1.5
+PDB_RESOLUTION_FLOOR = 4.0
 
 # --------------------------------------------------------------------------- #
 # Client factory
@@ -485,6 +514,62 @@ def classify_resolution_quality(resolution: float) -> tuple[str, float]:
         return ("*", 0.5)  # Poor quality
 
 
+def compute_pdb_evidence_score(resolutions: Sequence[float | None]) -> float:
+    """
+    Compute the PDB Structural Evidence Score (0.0-1.0) from a set of resolutions.
+
+    Single source of truth for the score: both the live-query path
+    (get_pdb_evidence_score) and the cache-assembly path in imp_scoring call this.
+
+    Score = 0.40 * abundance + 0.35 * high_quality_fraction + 0.25 * best_resolution
+
+    where
+        abundance            = log1p(N) / log1p(20), capped at 1.0
+        high_quality_fraction = (structures better than 2.0 A) / N
+        best_resolution      = 1.0 at <= 1.5 A, 0.0 at >= 4.0 A, linear between
+
+    N counts only structures that report a resolution. Entries without one
+    (certain cryo-EM and NMR depositions) are excluded from all three terms
+    rather than scored as zero, so they neither inflate nor deflate the result.
+
+    Args:
+        resolutions: Resolutions in Angstroms; None for entries without one.
+
+    Returns:
+        Score in [0.0, 1.0]. Returns 0.0 when no resolution is reported.
+    """
+    resolved = [r for r in resolutions if r is not None]
+    if not resolved:
+        return 0.0
+
+    num_resolved = len(resolved)
+
+    abundance = min(
+        math.log1p(num_resolved) / math.log1p(PDB_ABUNDANCE_SATURATION), 1.0
+    )
+
+    high_quality_fraction = (
+        sum(1 for r in resolved if r < PDB_HIGH_QUALITY_CUTOFF) / num_resolved
+    )
+
+    best = min(resolved)
+    if best <= PDB_RESOLUTION_BEST:
+        best_resolution_term = 1.0
+    elif best >= PDB_RESOLUTION_FLOOR:
+        best_resolution_term = 0.0
+    else:
+        best_resolution_term = (PDB_RESOLUTION_FLOOR - best) / (
+            PDB_RESOLUTION_FLOOR - PDB_RESOLUTION_BEST
+        )
+
+    score = (
+        PDB_WEIGHT_ABUNDANCE * abundance
+        + PDB_WEIGHT_QUALITY * high_quality_fraction
+        + PDB_WEIGHT_BEST_RESOLUTION * best_resolution_term
+    )
+    return min(max(score, 0.0), 1.0)
+
+
 # --------------------------------------------------------------------------- #
 # High-level scoring functions
 # --------------------------------------------------------------------------- #
@@ -508,9 +593,8 @@ async def get_pdb_evidence_score(
         num_medium_quality, num_poor_quality, pdb_ids, resolutions, quality_classes.
 
     Scoring Logic:
-        Base score = min(num_structures_with_resolution / 5.0, 1.0)
-        Quality-adjusted = (sum of quality_multipliers) / num_with_resolution
-        Final = average of base and quality-adjusted
+        See compute_pdb_evidence_score: 0.40 * log-normalized abundance
+        + 0.35 * fraction better than 2.0 A + 0.25 * best-resolution term.
     """
     logger.info("pdb_evidence_score_start", smiles=smiles[:50])
 
@@ -536,19 +620,16 @@ async def get_pdb_evidence_score(
 
     resolutions: list[float | None] = []
     quality_classes: list[str] = []
-    quality_multipliers: list[float] = []
 
     for pdb_id in pdb_ids:
         resolution = resolution_dict.get(pdb_id.upper())
         if resolution is not None:
             resolutions.append(resolution)
-            quality_class, quality_mult = classify_resolution_quality(resolution)
+            quality_class, _ = classify_resolution_quality(resolution)
             quality_classes.append(quality_class)
-            quality_multipliers.append(quality_mult)
         else:
             resolutions.append(None)
             quality_classes.append("N/A")
-            quality_multipliers.append(0.0)
 
     # Step 3: Counts
     num_high = sum(1 for q in quality_classes if q == "***")
@@ -557,12 +638,7 @@ async def get_pdb_evidence_score(
     num_with_resolution = num_high + num_medium + num_poor
 
     # Step 4: Score
-    if num_with_resolution == 0:
-        pdb_score = 0.0
-    else:
-        base_score = min(num_with_resolution / 5.0, 1.0)
-        quality_weighted = sum(quality_multipliers) / num_with_resolution
-        pdb_score = (base_score + quality_weighted) / 2.0
+    pdb_score = compute_pdb_evidence_score(resolutions)
 
     logger.info(
         "pdb_evidence_score_done",

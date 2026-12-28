@@ -1,4 +1,4 @@
-"""Analyze page for IMPULATOR.
+"""Analyze page for DDNavigator.
 
 Provides the interface for submitting new compound analysis jobs.
 """

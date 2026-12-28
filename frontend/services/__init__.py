@@ -1,6 +1,6 @@
-"""Services for IMPULATOR frontend."""
+"""Services for DDNavigator frontend."""
 from frontend.services.backend_client import (
-    ImpulatorAPIClient,
+    DDNavigatorAPIClient,
     get_api_client,
     set_session_id,
     JobResponse,
@@ -26,7 +26,7 @@ from frontend.services.azure_storage import (
 
 __all__ = [
     # Backend client
-    "ImpulatorAPIClient",
+    "DDNavigatorAPIClient",
     "get_api_client",
     "get_compounds_cached",
     "set_session_id",

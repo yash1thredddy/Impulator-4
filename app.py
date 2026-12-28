@@ -1,4 +1,4 @@
-"""IMPULATOR Application Entry Point.
+"""DDNavigator Application Entry Point.
 
 Simple redirect to the frontend app.
 

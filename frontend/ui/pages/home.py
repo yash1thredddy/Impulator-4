@@ -1,4 +1,4 @@
-"""Home page for IMPULATOR.
+"""Home page for DDNavigator.
 
 Displays the compound browser with search and grid view.
 
@@ -32,50 +32,19 @@ def _load_logo_b64(filename: str) -> str | None:
 
 
 def _render_logo():
-    """Render the IMPULATOR logo from PNG — theme-aware using CSS media query."""
-    light_b64 = _load_logo_b64("Imp_Logo_Light.png")
-    dark_b64 = _load_logo_b64("Imp_Logo_Dark.png")
-
-    if light_b64 and dark_b64:
-        # Use st.html with JS for theme-aware logo switching
-        st.html(
-            f'<div style="text-align:center;margin:0;padding:0;">'
-            f'<img id="logo-light" src="data:image/png;base64,{light_b64}" '
-            f'style="max-width:100%;max-height:96px;object-fit:contain;display:block;margin:0 auto;" alt="IMPULATOR">'
-            f'<img id="logo-dark" src="data:image/png;base64,{dark_b64}" '
-            f'style="max-width:100%;max-height:96px;object-fit:contain;display:none;margin:0 auto;" alt="IMPULATOR">'
-            f'</div>'
-            f'<script>'
-            f'function update(){{'
-            f'  var p=document.querySelector("[data-testid=\\"stApp\\"]");'
-            f'  if(!p)return;'
-            f'  var bg=getComputedStyle(p).backgroundColor;'
-            f'  var m=bg.match(/\\d+/g);'
-            f'  var dark=m&&(0.299*m[0]+0.587*m[1]+0.114*m[2])<128;'
-            f'  document.getElementById("logo-light").style.display=dark?"none":"block";'
-            f'  document.getElementById("logo-dark").style.display=dark?"block":"none";'
-            f'}}'
-            f'update();setInterval(update,500);'
-            f'</script>',
-            unsafe_allow_javascript=True,
-        )
-    elif light_b64:
-        st.markdown(
-            f'<div style="text-align: center;">'
-            f'<img src="data:image/png;base64,{light_b64}" '
-            f'style="height: 64px; object-fit: contain;" alt="IMPULATOR">'
-            f'</div>',
-            unsafe_allow_html=True
-        )
-    else:
-        st.markdown(
-            '<div style="text-align: center;">'
-            '<span style="font-size: 32px; font-weight: 800; font-family: Inter, sans-serif;">'
-            '<span style="color: #5B21B6;">IMP</span>'
-            '<span style="color: var(--text-color);">ULATOR</span>'
-            '</span></div>',
-            unsafe_allow_html=True
-        )
+    """Render the DDNavigator logo. One colour, so no theme switching is needed."""
+    logo_b64 = _load_logo_b64("DDN_Logo.png")
+    if not logo_b64:
+        st.markdown("## DDNavigator")
+        return
+    st.markdown(
+        f'<div style="text-align:center;margin:0;padding:0;">'
+        f'<img src="data:image/png;base64,{logo_b64}" '
+        f'style="max-width:100%;max-height:96px;object-fit:contain;display:block;margin:0 auto;" '
+        f'alt="DDNavigator">'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_home_page() -> None:
@@ -404,7 +373,7 @@ def _render_empty_state() -> None:
     """Render an informative empty state for new users."""
     st.markdown(
         '<div style="text-align:center;padding:40px 20px;">'
-        '<h2 style="margin-bottom:8px;">Welcome to IMPULATOR</h2>'
+        '<h2 style="margin-bottom:8px;">Welcome to DDNavigator</h2><p style="margin-top:0;opacity:0.75;">Separating the Wheat from the Chaff</p>'
         '<p style="opacity:0.7;font-size:16px;margin-bottom:24px;">'
         'Analyze chemical compounds for Invalid Metabolic Panaceas (IMPs)</p>'
         '<div style="display:flex;justify-content:center;gap:32px;margin-bottom:32px;flex-wrap:wrap;">'

@@ -1,4 +1,4 @@
-"""IMPULATOR Frontend Application.
+"""DDNavigator Frontend Application.
 
 Clean Streamlit app that uses modular components and backend API.
 """
@@ -39,8 +39,8 @@ def main():
     """Main application entry point."""
     # Page configuration - must be first Streamlit command
     st.set_page_config(
-        page_title="IMPULATOR — IMP's Navigator",
-        page_icon="frontend/static/favicon.svg",
+        page_title="DDNavigator – Separating the Wheat from the Chaff",
+        page_icon="frontend/static/ddn-favicon.svg",
         layout="wide",
         initial_sidebar_state="expanded",
     )

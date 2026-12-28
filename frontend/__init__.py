@@ -1,4 +1,4 @@
-"""IMPULATOR Frontend Package.
+"""DDNavigator Frontend Package.
 
 Clean, modular Streamlit frontend with:
 - Frozen dataclass configuration

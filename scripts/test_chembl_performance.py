@@ -1,7 +1,7 @@
 """
 Comprehensive ChEMBL API Performance Test.
 
-Tests all ChEMBL API endpoints used by IMPULATOR:
+Tests all ChEMBL API endpoints used by DDNavigator:
 1. Similarity search
 2. Activity fetching
 3. Molecule data
@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 # TEST CONFIGURATION
 # =============================================================================
 
-# Test compounds (from typical IMPULATOR usage)
+# Test compounds (from typical DDNavigator usage)
 TEST_SMILES = "CC(=O)Oc1ccccc1C(=O)O"  # Aspirin
 TEST_SIMILARITY_THRESHOLD = 70
 
@@ -523,7 +523,7 @@ def library_drug_indications_sequential(chembl_ids: list[str]) -> TestResult:
     """
     Fetch drug indications using library (sequential per-compound).
 
-    This is the CURRENT approach in IMPULATOR - one query per compound.
+    This is the CURRENT approach in DDNavigator - one query per compound.
     """
     method_name = "Library sequential (1 per ID)"
 
@@ -643,7 +643,7 @@ def run_all_tests(skip_slow_library: bool = False):
     Args:
         skip_slow_library: If True, skip library tests with default MAX_LIMIT=20
     """
-    print_header("IMPULATOR ChEMBL API Performance Test")
+    print_header("DDNavigator ChEMBL API Performance Test")
     logger.info(f"Test started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     logger.info(f"Test ChEMBL IDs: {len(TEST_CHEMBL_IDS)}")
     logger.info(f"Test Target IDs: {len(TEST_TARGET_IDS)}")

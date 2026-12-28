@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Simple deployment script for IMPULATOR
+# Simple deployment script for DDNavigator
 # Make this script executable with: chmod +x deploy.sh
 
 # Stop and remove existing containers

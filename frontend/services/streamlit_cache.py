@@ -14,7 +14,7 @@ def get_compounds_cached(
     search: Optional[str] = None,
     include_duplicates: bool = False,
 ) -> CompoundListResponse:
-    """Cached wrapper around ImpulatorAPIClient.get_compounds_from_db."""
+    """Cached wrapper around DDNavigatorAPIClient.get_compounds_from_db."""
     client = get_api_client()
     return client.get_compounds_from_db(
         page=page,

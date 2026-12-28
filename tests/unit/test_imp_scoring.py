@@ -33,6 +33,7 @@ from backend.modules.imp_scoring import (
     WEIGHT_ANGLE,
     WEIGHT_INTERFERENCE,
     WEIGHT_PDB,
+    BASE_WEIGHT_WITHOUT_PDB,
 )
 
 
@@ -550,10 +551,10 @@ class TestNewWeights:
     def test_individual_weights(self):
         """Verify each weight value."""
         assert abs(WEIGHT_EFFICIENCY - 0.45) < 0.001
-        assert abs(WEIGHT_DISTANCE - 0.20) < 0.001
-        assert abs(WEIGHT_ANGLE - 0.15) < 0.001
+        assert abs(WEIGHT_DISTANCE - 0.15) < 0.001
+        assert abs(WEIGHT_ANGLE - 0.10) < 0.001
         assert abs(WEIGHT_INTERFERENCE - 0.15) < 0.001
-        assert abs(WEIGHT_PDB - 0.05) < 0.001
+        assert abs(WEIGHT_PDB - 0.15) < 0.001
 
 
 class TestCalculateImpScore:
@@ -626,20 +627,49 @@ class TestCalculateImpScore:
         assert abs(result['QED_Multiplier'].iloc[2] - 1.0) < 0.001
 
     async def test_base_score_formula(self, mock_client):
-        """Base score should equal sum of weighted components (verifiable with known inputs)."""
+        """Base score equals the weighted sum, renormalized when PDB is off."""
         df = self._make_test_df()
         df['QED'] = [1.0, 1.0, 1.0]
         result = await calculate_imp_score(mock_client, df, use_pdb=False)
 
         for i in range(len(result)):
             expected = (
-                0.45 * result['Efficiency_Score'].iloc[i] +
-                0.20 * result['Distance_Score'].iloc[i] +
-                0.15 * result['Angle_Score'].iloc[i] +
-                0.15 * result['Interference_Score'].iloc[i] +
-                0.05 * result['PDB_Score'].iloc[i]
-            )
+                WEIGHT_EFFICIENCY * result['Efficiency_Score'].iloc[i] +
+                WEIGHT_DISTANCE * result['Distance_Score'].iloc[i] +
+                WEIGHT_ANGLE * result['Angle_Score'].iloc[i] +
+                WEIGHT_INTERFERENCE * result['Interference_Score'].iloc[i] +
+                WEIGHT_PDB * result['PDB_Score'].iloc[i]
+            ) / BASE_WEIGHT_WITHOUT_PDB
             assert abs(result['IMP_Base_Score'].iloc[i] - expected) < 0.001
+
+    async def test_pdb_disabled_renormalizes_weights(self, mock_client):
+        """
+        With PDB off the remaining four weights are renormalized to 1.00, so a
+        compound maxing those four reaches 1.0 instead of being capped at 0.95.
+        Without this, the same compound scores lower purely because of a toggle.
+        """
+        df = self._make_test_df()
+        df['QED'] = [1.0, 1.0, 1.0]
+        result = await calculate_imp_score(mock_client, df, use_pdb=False)
+
+        for i in range(len(result)):
+            four_component_sum = (
+                WEIGHT_EFFICIENCY * result['Efficiency_Score'].iloc[i] +
+                WEIGHT_DISTANCE * result['Distance_Score'].iloc[i] +
+                WEIGHT_ANGLE * result['Angle_Score'].iloc[i] +
+                WEIGHT_INTERFERENCE * result['Interference_Score'].iloc[i]
+            )
+            # Renormalized score exceeds the un-renormalized sum whenever the
+            # four components contribute anything at all.
+            if four_component_sum > 0:
+                assert result['IMP_Base_Score'].iloc[i] > four_component_sum
+
+    async def test_renormalization_divisor_value(self):
+        """Divisor is 1 - WEIGHT_PDB, so the four remaining weights sum to 1."""
+        assert BASE_WEIGHT_WITHOUT_PDB == pytest.approx(0.85)
+        assert (
+            WEIGHT_EFFICIENCY + WEIGHT_DISTANCE + WEIGHT_ANGLE + WEIGHT_INTERFERENCE
+        ) == pytest.approx(BASE_WEIGHT_WITHOUT_PDB)
 
 
 class TestEfficiencyOutlierScoreMissingMetrics:

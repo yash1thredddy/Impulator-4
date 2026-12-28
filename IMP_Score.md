@@ -6,10 +6,10 @@
 2. [Quick Reference](#quick-reference)
 3. [The Five Components](#the-five-components)
    - [Component 1: Efficiency Outlier Score (45%)](#component-1-efficiency-outlier-score-45-weight)
-   - [Component 2: Distance to Best-in-Class (20%)](#component-2-distance-to-best-in-class-20-weight)
-   - [Component 3: Development Angle Score (15%)](#component-3-development-angle-score-15-weight)
+   - [Component 2: Distance to Best-in-Class (15%)](#component-2-distance-to-best-in-class-15-weight)
+   - [Component 3: Development Angle Score (10%)](#component-3-development-angle-score-10-weight)
    - [Component 4: Assay Interference Score (15%)](#component-4-assay-interference-score-15-weight)
-   - [Component 5: PDB Structural Evidence (5%)](#component-5-pdb-structural-evidence-5-weight)
+   - [Component 5: PDB Structural Evidence (15%)](#component-5-pdb-structural-evidence-15-weight)
 4. [Final Score Calculation](#final-score-calculation)
 5. [Score Interpretation](#score-interpretation)
 6. [Step-by-Step Calculation Example](#step-by-step-calculation-example)
@@ -44,17 +44,17 @@ The score evaluates five independent dimensions:
 FORMULA:
   IMP Score = Base Score x QED Multiplier
 
-  Base Score = 0.45 x Efficiency + 0.20 x Distance + 0.15 x Angle
-             + 0.15 x Interference + 0.05 x PDB
+  Base Score = 0.45 x Efficiency + 0.15 x Distance + 0.10 x Angle
+             + 0.15 x Interference + 0.15 x PDB
 
   QED Multiplier = 0.75 + 0.25 x QED
 
-WEIGHTS (sum to 100%, no renormalization):
+WEIGHTS (sum to 100%; renormalized by 1/0.85 when PDB is disabled):
   Efficiency:    45%  (SEI + BEI z-scores, sigmoid-normalized)
-  Distance:      20%  (compound modulus / best modulus)
-  Angle:         15%  (deviation from optimal 45 degrees)
+  Distance:      15%  (compound modulus / best modulus)
+  Angle:         10%  (deviation from optimal 45 degrees)
   Interference:  15%  (scored flags / 5)
-  PDB:            5%  (structure count + resolution quality)
+  PDB:           15%  (abundance + high-quality fraction + best resolution)
 
 CLASSIFICATION:
   0.90 - 1.00  Exceptional IMP   Priority 1  DEPRIORITIZE
@@ -169,7 +169,7 @@ This compound scores 0.807 - a strong efficiency outlier in both dimensions.
 
 ---
 
-### Component 2: Distance to Best-in-Class (20% Weight)
+### Component 2: Distance to Best-in-Class (15% Weight)
 
 **Purpose**: Measures how close the compound is to the best-performing compound in the cohort on the SEI-BEI efficiency plane. The closer a compound is to the best-in-class, the more "suspicious" it becomes from an IMP perspective.
 
@@ -241,7 +241,7 @@ Distance Score = 28.9 / 38.2 = 0.757
 
 ---
 
-### Component 3: Development Angle Score (15% Weight)
+### Component 3: Development Angle Score (10% Weight)
 
 **Purpose**: Evaluates whether the compound has a balanced development trajectory on the SEI-BEI efficiency plane. An imbalanced angle suggests the compound's apparent activity comes from one physicochemical dimension rather than balanced molecular optimization.
 
@@ -459,18 +459,26 @@ Reference: Jadhav A, et al. *J Med Chem*. 2010;53(1):37-51. DOI: [10.1021/jm9010
 
 ---
 
-### Component 5: PDB Structural Evidence (5% Weight)
+### Component 5: PDB Structural Evidence (15% Weight)
 
 **Purpose**: Checks whether the compound (or close structural analogs) have been experimentally observed bound to proteins in X-ray crystal structures. Structural evidence provides the strongest validation that a compound genuinely binds to biological targets rather than producing artifacts.
 
-#### Why Only 5% Weight?
+#### Why 15% Weight?
 
-PDB evidence is the most reliable validation signal, but it receives only 5% weight because:
-1. Many genuine drug leads have no PDB structures (especially novel compounds)
-2. Well-studied interference compounds (e.g., quercetin) may have many PDB structures
-3. The IMP score is primarily about detecting *artifacts*, not validating *binding*
+Raised from 5% on 2026-12-23 to match the weighting in the IMPs 2.0 manuscript,
+which treats structural evidence as one of four co-equal lines of evidence rather
+than a tiebreaker. Independent experimental confirmation that a compound binds a
+target is the strongest single signal available against an artifact explanation,
+so it carries weight comparable to the interference flags.
 
-The PDB component serves as a **tiebreaker** and **confidence modifier**, not a primary driver.
+Two caveats remain, and are the reason the weight is 15% rather than higher:
+1. Many genuine leads have no PDB structures at all, especially novel compounds,
+   so a low PDB score is weak evidence of an artifact on its own.
+2. Well-studied interference compounds such as quercetin can have many structures,
+   so a high PDB score is not by itself exculpatory. The manuscript's reading is
+   that reported polypharmacology matched by independent structural validation
+   indicates a real multi-target ligand, whereas a long activity list with little
+   structural support indicates an IMP.
 
 #### The PDB Pipeline (4 Steps)
 
@@ -531,51 +539,69 @@ Each structure is classified by its X-ray crystallographic resolution:
 **Step 4: Score Calculation**
 
 ```
-Base Score = min(structures_with_resolution / 5, 1.0)
+N = number of structures reporting a resolution
 
-Quality Score = sum(quality_multipliers) / (num_structures_with_resolution x 1.0)
+Abundance       = min(log1p(N) / log1p(20), 1.0)
+High-Quality    = (structures better than 2.0 A) / N
+Best-Resolution = 1.0            if best <= 1.5 A
+                  0.0            if best >= 4.0 A
+                  (4.0 - best) / (4.0 - 1.5)   otherwise
 
-PDB Score = (Base Score + Quality Score) / 2
+PDB Score = 0.40 x Abundance + 0.35 x High-Quality + 0.25 x Best-Resolution
 ```
 
-The score combines two factors:
-- **Base Score**: Do enough structures exist? (saturates at 5 structures)
-- **Quality Score**: How good are those structures? (weighted by resolution)
+The three terms answer three different questions:
+- **Abundance (40%)**: Does a body of structural evidence exist? The log transform
+  keeps discriminating up to 20 structures, past which marginal evidentiary value
+  for the same ligand is limited.
+- **High-Quality fraction (35%)**: What share of that evidence is at atomic detail?
+  This is the share of sub-2.0 A structures, the measure crystallographers use.
+- **Best-Resolution (25%)**: Is there at least one structure good enough to trust
+  the binding pose on its own? One 1.3 A cocrystal is strong evidence regardless
+  of how many mediocre entries sit beside it.
+
+Structures with no reported resolution (certain cryo-EM and NMR depositions) are
+excluded from all three terms rather than scored as zero, so they neither inflate
+nor deflate the result. They remain in the user-facing structure listing.
+
+> **Changed 2026-12-23.** The previous formula was
+> `(min(N/5, 1.0) + mean(quality_multiplier)) / 2`. It saturated at 5 structures,
+> so quercetin with 40 cocrystals scored identically to a compound with 5, which
+> removed exactly the discrimination the manuscript's Workflow 7 argument depends
+> on. Its quality term also floored at 0.5 for a set containing only poor-resolution
+> structures, and it had no best-resolution term. The quality multipliers in the
+> table above are retained for the star display only; they no longer feed the score.
 
 #### Score Calculation Examples
 
-**Example A: Well-studied compound (8 structures: 4 high, 3 medium, 1 poor)**
+**Example A: Well-studied compound (8 structures: 4 high, 3 medium, 1 poor; best 1.6 A)**
 
 ```
-Base Score = min(8/5, 1.0) = 1.0
+Abundance       = log1p(8) / log1p(20) = 2.197 / 3.045 = 0.722
+High-Quality    = 4 / 8 = 0.500
+Best-Resolution = (4.0 - 1.6) / 2.5 = 0.960
 
-Quality Score = (4 x 1.0 + 3 x 0.75 + 1 x 0.5) / (8 x 1.0)
-             = (4.0 + 2.25 + 0.5) / 8.0
-             = 6.75 / 8.0 = 0.844
-
-PDB Score = (1.0 + 0.844) / 2 = 0.922
+PDB Score = 0.40 x 0.722 + 0.35 x 0.500 + 0.25 x 0.960 = 0.704
 ```
 
-**Example B: Moderate evidence (3 structures: 1 high, 2 medium)**
+**Example B: Moderate evidence (3 structures: 1 high at 1.5 A, 2 medium)**
 
 ```
-Base Score = min(3/5, 1.0) = 0.6
+Abundance       = log1p(3) / log1p(20) = 1.386 / 3.045 = 0.455
+High-Quality    = 1 / 3 = 0.333
+Best-Resolution = 1.0   (best <= 1.5 A)
 
-Quality Score = (1 x 1.0 + 2 x 0.75) / (3 x 1.0)
-             = 2.5 / 3.0 = 0.833
-
-PDB Score = (0.6 + 0.833) / 2 = 0.717
+PDB Score = 0.40 x 0.455 + 0.35 x 0.333 + 0.25 x 1.0 = 0.549
 ```
 
-**Example C: Weak evidence (1 poor structure)**
+**Example C: Weak evidence (1 poor structure at 3.5 A)**
 
 ```
-Base Score = min(1/5, 1.0) = 0.2
+Abundance       = log1p(1) / log1p(20) = 0.693 / 3.045 = 0.228
+High-Quality    = 0 / 1 = 0.000
+Best-Resolution = (4.0 - 3.5) / 2.5 = 0.200
 
-Quality Score = (1 x 0.5) / (1 x 1.0)
-             = 0.5 / 1.0 = 0.500
-
-PDB Score = (0.2 + 0.5) / 2 = 0.350
+PDB Score = 0.40 x 0.228 + 0.35 x 0.0 + 0.25 x 0.200 = 0.141
 ```
 
 **Example D: No structures found**
@@ -601,8 +627,14 @@ PDB Score = 0.0  (no structures = no evidence)
 If `use_pdb=False` (e.g., for offline analysis or faster processing):
 - PDB Score = 0.0 for all compounds
 - PDB columns are populated with zeros/empty strings
-- Maximum possible IMP Base Score becomes 0.95 (missing the 5% PDB contribution)
-- After QED multiplier, maximum possible Final Score = 0.95 x QED_Multiplier
+- The remaining four weights are renormalized by 1/0.85, so the attainable range
+  stays 0-1 and a compound's score does not shift merely because the toggle moved
+- Component contributions are renormalized by the same divisor
+
+Before 2026-12-23 the base score was capped at the sum of the non-PDB weights with PDB off. The same
+compound therefore scored lower without PDB than with it, which could move it
+across the 0.90 Exceptional IMP boundary on the strength of a setting rather than
+evidence.
 
 **Source**: `backend/modules/imp_scoring.py` - `calculate_pdb_evidence_score()`
 **API Client**: `backend/modules/pdb_client.py`
@@ -615,13 +647,13 @@ If `use_pdb=False` (e.g., for offline analysis or faster processing):
 
 ```
 IMP Base Score = 0.45 x Efficiency_Score
-               + 0.20 x Distance_Score
-               + 0.15 x Angle_Score
+               + 0.15 x Distance_Score
+               + 0.10 x Angle_Score
                + 0.15 x Interference_Score
-               + 0.05 x PDB_Score
+               + 0.15 x PDB_Score
 ```
 
-No renormalization is needed because the weights already sum to 1.00.
+With PDB enabled the weights already sum to 1.00. With PDB disabled the base score is divided by 0.85 so the four remaining components are renormalized to 1.00.
 
 ### Step 2: QED Multiplier
 
@@ -654,10 +686,12 @@ After QED is applied, the contribution of each component is:
 
 ```
 Efficiency_Contribution  = 0.45 x Efficiency_Score  x QED_Multiplier
-Distance_Contribution    = 0.20 x Distance_Score    x QED_Multiplier
-Angle_Contribution       = 0.15 x Angle_Score       x QED_Multiplier
+Distance_Contribution    = 0.15 x Distance_Score    x QED_Multiplier
+Angle_Contribution       = 0.10 x Angle_Score       x QED_Multiplier
 Interference_Contribution= 0.15 x Interference_Score x QED_Multiplier
-PDB_Contribution         = 0.05 x PDB_Score         x QED_Multiplier
+PDB_Contribution         = 0.15 x PDB_Score         x QED_Multiplier
+
+Each contribution is divided by 0.85 as well when PDB is disabled.
 
 QED_Impact = IMP_Final_Score - IMP_Base_Score
 ```
@@ -703,7 +737,7 @@ QED_Impact = IMP_Final_Score - IMP_Base_Score
 | Thiol | Yes (Michael acceptor) |
 | Redox | No |
 | Fluorescence | No |
-| PDB structures found | 8 (4 high, 3 medium, 1 poor) |
+| PDB structures found | 8 (4 high, 3 medium, 1 poor; best 1.6 A) |
 
 ### Step 1: Component Scores
 
@@ -719,16 +753,17 @@ QED_Impact = IMP_Final_Score - IMP_Base_Score
 **Interference**: 1 flag (Thiol) / 5 = **0.200**
 
 **PDB**:
-- Base = min(8/5, 1.0) = 1.0
-- Quality = (4x1.0 + 3x0.75 + 1x0.5) / 8 = 6.75/8 = 0.844
-- PDB Score = (1.0 + 0.844) / 2 = **0.922**
+- Abundance = log1p(8) / log1p(20) = 2.197 / 3.045 = 0.722
+- High-quality fraction = 4 / 8 = 0.500
+- Best-resolution = (4.0 - 1.6) / 2.5 = 0.960
+- PDB Score = 0.40 x 0.722 + 0.35 x 0.500 + 0.25 x 0.960 = **0.704**
 
 ### Step 2: Base Score
 
 ```
-Base = 0.45 x 0.676 + 0.20 x 0.758 + 0.15 x 0.882 + 0.15 x 0.200 + 0.05 x 0.922
-     = 0.304 + 0.152 + 0.132 + 0.030 + 0.046
-     = 0.664
+Base = 0.45 x 0.676 + 0.15 x 0.758 + 0.10 x 0.882 + 0.15 x 0.200 + 0.15 x 0.704
+     = 0.304 + 0.114 + 0.088 + 0.030 + 0.106
+     = 0.642
 ```
 
 ### Step 3: QED Multiplier & Final Score
@@ -736,12 +771,12 @@ Base = 0.45 x 0.676 + 0.20 x 0.758 + 0.15 x 0.882 + 0.15 x 0.200 + 0.05 x 0.922
 ```
 QED Multiplier = 0.75 + 0.25 x 0.72 = 0.93
 
-IMP Final Score = 0.664 x 0.93 = 0.618
+IMP Final Score = 0.642 x 0.93 = 0.597
 ```
 
 ### Result
 
-**Score: 0.618** = Moderate IMP (Priority 3). Monitor carefully and gather additional evidence. The single thiol flag and strong PDB evidence are balanced - the compound warrants standard validation.
+**Score: 0.597** = Moderate IMP (Priority 3). Monitor carefully and gather additional evidence. The single thiol flag and the moderate PDB evidence are balanced - the compound warrants standard validation.
 
 ---
 

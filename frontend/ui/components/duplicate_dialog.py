@@ -1,4 +1,4 @@
-"""Duplicate compound detection dialog for IMPULATOR.
+"""Duplicate compound detection dialog for DDNavigator.
 
 Displays a modal dialog when a user submits a compound that already exists,
 allowing them to choose how to handle the duplicate.

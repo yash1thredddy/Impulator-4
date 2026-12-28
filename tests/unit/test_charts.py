@@ -123,10 +123,10 @@ class TestCreateGmmDensityOverlay:
         assert fig.layout.yaxis2.overlaying == "y"
         assert fig.layout.yaxis2.side == "right"
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         scores, model = _make_model(3)
         fig = create_gmm_density_overlay(scores, model)
-        # apply_impulator_theme sets hoverlabel.namelength = -1
+        # apply_ddnavigator_theme sets hoverlabel.namelength = -1
         assert fig.layout.hoverlabel.namelength == -1
 
     def test_density_traces_use_set2_palette(self):
@@ -241,7 +241,7 @@ class TestCreateGmmProbabilityBar:
         total = sum(int(t.text.rstrip("%")) for t in fig.data)
         assert total == 100
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         fig = create_gmm_probability_bar(
             [0.5, 0.3, 0.2], cluster_means=[20.0, 50.0, 80.0]
         )
@@ -292,7 +292,7 @@ class TestCreateBioactivityHeatmap:
         assert first_color == "#440154"  # Viridis start (dark purple)
         assert last_color == "#fde725"  # Viridis end (yellow)
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         fig = create_bioactivity_heatmap(_make_matrix())
         assert fig.layout.hoverlabel.namelength == -1
 
@@ -492,7 +492,7 @@ class TestCreateChemicalSpaceScatter:
         fig = create_chemical_space_scatter(df)  # size_col absent -> skipped
         assert isinstance(fig, go.Figure)
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         fig = create_chemical_space_scatter(_make_coords())
         assert fig.layout.hoverlabel.namelength == -1
 
@@ -572,7 +572,7 @@ class TestCreateImpComponentBreakdown:
         assert isinstance(fig, go.Figure)
         assert len(fig.data) >= 1
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         fig = create_imp_component_breakdown(_make_per_member())
         assert fig.layout.hoverlabel.namelength == -1
 
@@ -641,7 +641,7 @@ class TestCreateCompareRadar:
         assert len(fig.data[0].r) == n_axes + 1
         assert len(fig.data[0].theta) == n_axes + 1
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         fig = create_compare_radar(_make_radar_norm())
         assert fig.layout.hoverlabel.namelength == -1
 
@@ -708,7 +708,7 @@ class TestCreateParetoPlot:
         names = [t.name for t in fig.data]
         assert "Pareto front" not in names
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         df = _make_pareto_df()
         fig = create_pareto_plot(df, "SEI", "BEI", [False] * len(df))
         assert fig.layout.hoverlabel.namelength == -1
@@ -769,7 +769,7 @@ class TestCreateSarMatrix:
         assert fig.data[0].zmin == 0.0
         assert fig.data[0].zmax == 1.0
 
-    def test_applies_impulator_theme(self):
+    def test_applies_ddnavigator_theme(self):
         m, labels = _make_sar_matrix()
         fig = create_sar_matrix(m, labels)
         assert fig.layout.hoverlabel.namelength == -1
@@ -884,7 +884,7 @@ class TestCreateDecisionMap:
         assert customdata is not None
         assert any("CCO" in str(row[0]) for row in customdata)
 
-    def test_decision_map_applies_impulator_theme(self):
+    def test_decision_map_applies_ddnavigator_theme(self):
         fig = create_decision_map(
             _make_decision_df(), promise_col="Promise", imp_col="IMP_Final_Score"
         )
@@ -993,7 +993,7 @@ class TestCreateEfficiencyPlane:
         )
         assert has_smiles
 
-    def test_efficiency_plane_applies_impulator_theme(self):
+    def test_efficiency_plane_applies_ddnavigator_theme(self):
         fig = create_efficiency_plane(
             _load_member_frame(), imp_col="IMP_Final_Score"
         )
@@ -1066,7 +1066,7 @@ class TestCreateImpComponentRadar:
         fig = create_imp_component_radar(norm)
         assert len(set(fig.data[0].theta)) == 5
 
-    def test_imp_component_radar_applies_impulator_theme(self):
+    def test_imp_component_radar_applies_ddnavigator_theme(self):
         fig = create_imp_component_radar(_make_radar5_norm())
         assert fig.layout.hoverlabel.namelength == -1
 
@@ -1127,7 +1127,7 @@ class TestCreatePromiseContributionBar:
         names = {t.name for t in fig.data}
         assert names == set(_PROMISE_COMPONENTS)
 
-    def test_promise_contribution_applies_impulator_theme(self):
+    def test_promise_contribution_applies_ddnavigator_theme(self):
         fig = create_promise_contribution_bar(_make_promise_df())
         assert fig.layout.hoverlabel.namelength == -1
 
@@ -1195,7 +1195,7 @@ class TestCreateImpContributionBar:
         fig = create_imp_contribution_bar(_make_member_row())
         assert fig.layout.title.text == "Weighted Contributions"
 
-    def test_imp_contribution_bar_applies_impulator_theme(self):
+    def test_imp_contribution_bar_applies_ddnavigator_theme(self):
         fig = create_imp_contribution_bar(_make_member_row())
         assert fig.layout.hoverlabel.namelength == -1
 

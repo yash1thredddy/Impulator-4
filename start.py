@@ -1,5 +1,5 @@
 """
-IMPULATOR Startup Script.
+DDNavigator Startup Script.
 
 Starts both backend (FastAPI) and frontend (Streamlit) properly.
 Run with: python start.py
@@ -112,7 +112,7 @@ def main():
     signal.signal(signal.SIGTERM, cleanup)
 
     print("=" * 50)
-    print("IMPULATOR - Starting Services")
+    print("DDNavigator - Starting Services")
     print("=" * 50)
 
     # Start backend first

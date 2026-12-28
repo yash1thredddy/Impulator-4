@@ -13,7 +13,7 @@ class Settings(BaseSettings):
 
     # Application
     
-    APP_NAME: str = "Impulator"
+    APP_NAME: str = "DDNavigator"
     APP_VERSION: str = "2.2.0-dev"
     DEBUG: bool = False
 
@@ -91,7 +91,7 @@ class Settings(BaseSettings):
 
     # Azure Blob (single source of truth)
     AZURE_CONNECTION_STRING: str = ""
-    AZURE_CONTAINER: str = "impulator"
+    AZURE_CONTAINER: str = "ddnavigator"
 
     # CORS (comma-separated string in .env, parsed to list)
     # HF Spaces origins are handled by allow_origin_regex in CORS middleware,

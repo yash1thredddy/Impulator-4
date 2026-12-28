@@ -1,5 +1,5 @@
 """
-Structure Viewer Component for IMPULATOR
+Structure Viewer Component for DDNavigator
 
 Renders 2D molecular structures in a floating panel when hovering over Plotly
 chart points. Uses OpenChemLib JS (pure JS, no WASM) for client-side SVG
