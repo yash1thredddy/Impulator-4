@@ -329,12 +329,10 @@ class TestAzureSettings:
         disappear. The rebrand changed one side and not the other; this pins
         them together.
         """
-        import os
-        from unittest.mock import patch as _patch
-
+        from backend.config import Settings
         from frontend.services.azure_storage import _get_container_name
 
-        with _patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
+        with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
             settings = Settings(_env_file=None)
             assert _get_container_name() == settings.AZURE_CONTAINER
 
