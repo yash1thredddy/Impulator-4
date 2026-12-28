@@ -1,5 +1,5 @@
 """
-IMPULATOR Frontend Configuration.
+DDNavigator Frontend Configuration.
 
 Frozen dataclass for immutable configuration with environment overrides.
 All magic numbers and configuration values should be defined here.
@@ -40,15 +40,16 @@ def _get_bool_env(name: str, default: bool) -> bool:
 
 
 @dataclass(frozen=True)
-class ImpulatorConfig:
-    """Immutable IMPULATOR configuration.
+class DDNavigatorConfig:
+    """Immutable DDNavigator configuration.
 
     frozen=True ensures config values cannot be accidentally modified.
     Environment variables are read at module import time.
     """
 
     # Application
-    APP_NAME: str = "IMPULATOR"
+    APP_NAME: str = "DDNavigator"
+    APP_TAGLINE: str = "Separating the Wheat from the Chaff"
     APP_ICON: str = "🧬"
     APP_VERSION: str = field(
         default_factory=lambda: _get_str_env('APP_VERSION', "2.2.0-dev")
@@ -136,7 +137,7 @@ class ImpulatorConfig:
 
 
 # Global immutable config instance
-config = ImpulatorConfig()
+config = DDNavigatorConfig()
 
 # Chart type definitions
 CHART_TYPES = [

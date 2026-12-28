@@ -1,9 +1,9 @@
 version: '3.8'
 
 services:
-  impulator:
+  ddnavigator:
     build: .
-    container_name: impulator-app
+    container_name: ddnavigator-app
     ports:
       - "7860:7860"  # HF Spaces standard port
       - "8000:8000"  # Backend API (for development/debugging)
@@ -17,7 +17,7 @@ services:
       - FRONTEND_PORT=7860
       # Azure credentials - uncomment and set for cloud storage
       # - AZURE_CONNECTION_STRING=${AZURE_CONNECTION_STRING}
-      # - AZURE_CONTAINER=impulator
+      # - AZURE_CONTAINER=impulator  # keep: existing result ZIPs live here
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:7860/_stcore/health"]
       interval: 30s

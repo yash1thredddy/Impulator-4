@@ -1,5 +1,5 @@
 #!/bin/bash
-# IMPULATOR Start Script
+# DDNavigator Start Script
 # Starts both FastAPI backend and Streamlit frontend
 # Designed for HF Spaces, Docker, and local development
 
@@ -12,7 +12,7 @@ export FRONTEND_PORT="${FRONTEND_PORT:-7860}"
 export PYTHONPATH="${PYTHONPATH:-/app}"
 
 echo "=================================================="
-echo "Starting IMPULATOR"
+echo "Starting DDNavigator"
 echo "  Backend:  ${API_HOST}:${API_PORT}"
 echo "  Frontend: port ${FRONTEND_PORT}"
 echo "=================================================="
@@ -76,7 +76,7 @@ python -m streamlit run frontend/app.py \
 FRONTEND_PID=$!
 
 echo "=================================================="
-echo "IMPULATOR is running!"
+echo "DDNavigator is running!"
 echo "  Frontend: http://localhost:${FRONTEND_PORT}"
 echo "  Backend:  http://localhost:${API_PORT}"
 echo "  API Docs: http://localhost:${API_PORT}/docs"

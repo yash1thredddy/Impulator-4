@@ -1,11 +1,11 @@
 ---
-title: IMPs Navigator
+title: DDNavigator
 sdk: docker
 app_port: 7860
 license: other
 ---
 
-# 🔬 IMPs Navigator (Impulator 3)
+# 🔬 DDNavigator – Separating the Wheat from the Chaff
 
 [![CI](https://github.com/yash1thredddy/Impulator-4/actions/workflows/ci.yml/badge.svg)](https://github.com/yash1thredddy/Impulator-4/actions/workflows/ci.yml) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue) ![License](https://img.shields.io/badge/license-Proprietary-red)
 
@@ -13,9 +13,9 @@ license: other
 
 A powerful Streamlit application for analyzing chemical compounds, calculating efficiency indices (SEI, BEI, etc.), and integrating data from ChEMBL and PDB.
 
-## What is IMPULATOR?
+## What is DDNavigator?
 
-IMPULATOR (IMPs Navigator) is a scientific web application for analyzing chemical compounds to identify **Invalid Metabolic Panaceas (IMPs)** — compounds that appear to have exceptional bioactivity but are actually assay artifacts.
+DDNavigator is a scientific web application for analyzing chemical compounds to identify **Invalid Metabolic Panaceas (IMPs)** — compounds that appear to have exceptional bioactivity but are actually assay artifacts.
 
 ### Core Features
 

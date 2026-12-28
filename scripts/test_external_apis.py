@@ -1,5 +1,5 @@
 """
-Test script for all external APIs used by IMPULATOR.
+Test script for all external APIs used by DDNavigator.
 
 Tests:
 - ChEMBL: similarity search, activities, molecules, bioactivities
@@ -83,7 +83,7 @@ class APITestResult:
 
 
 class ExternalAPITester:
-    """Test all external APIs used by IMPULATOR."""
+    """Test all external APIs used by DDNavigator."""
 
     def __init__(self, verbose: bool = False):
         self.verbose = verbose
@@ -498,7 +498,7 @@ class ExternalAPITester:
     def run_all_tests(self, api_filter: Optional[str] = None):
         """Run all API tests or filter by API name."""
         print("\n" + "=" * 70)
-        print("  IMPULATOR External API Test Suite")
+        print("  DDNavigator External API Test Suite")
         print(f"  Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print("=" * 70 + "\n")
 
@@ -617,7 +617,7 @@ class ExternalAPITester:
 def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="Test all external APIs used by IMPULATOR",
+        description="Test all external APIs used by DDNavigator",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:

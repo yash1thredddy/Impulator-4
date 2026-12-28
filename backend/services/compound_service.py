@@ -1,5 +1,5 @@
 """
-Async Compound Processing Service for IMPULATOR.
+Async Compound Processing Service for DDNavigator.
 
 Module-level functions (no class) for compound processing pipeline.
 All pipeline steps use await for network I/O and run_in_executor for CPU work.

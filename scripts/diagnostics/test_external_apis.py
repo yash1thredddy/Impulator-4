@@ -1,7 +1,7 @@
 """
 External API connectivity and response validation tests.
 
-Tests all external APIs used by IMPULATOR with the current config:
+Tests all external APIs used by DDNavigator with the current config:
   1. ChEMBL REST API     - similarity search, molecule data, activities, targets
   2. ChEMBL Python client - chembl_webresource_client
   3. RCSB PDB Search API  - chemical similarity search
@@ -471,7 +471,7 @@ ALL_TESTS = {
 def run_tests(api_filter: Optional[str] = None, verbose: bool = False) -> bool:
     """Run all tests and print results. Returns True if all pass."""
     print("=" * 72)
-    print("  IMPULATOR External API Test Suite")
+    print("  DDNavigator External API Test Suite")
     print(f"  Timeouts: default={TIMEOUT}s, ChEMBL similarity={TIMEOUT_CHEMBL_SIMILARITY}s, PDB search={TIMEOUT_PDB_SEARCH}s")
     print("=" * 72)
 
@@ -539,7 +539,7 @@ def run_tests(api_filter: Optional[str] = None, verbose: bool = False) -> bool:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Test all external APIs used by IMPULATOR"
+        description="Test all external APIs used by DDNavigator"
     )
     parser.add_argument(
         "--api", choices=list(ALL_TESTS.keys()),

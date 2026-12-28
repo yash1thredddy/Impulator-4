@@ -4,12 +4,12 @@ from unittest.mock import patch
 
 import requests
 
-from frontend.services.backend_client import ImpulatorAPIClient
+from frontend.services.backend_client import DDNavigatorAPIClient
 
 
 def test_delete_compound_fails_closed_when_backend_unavailable():
     """Delete must not fall back to direct storage writes."""
-    client = ImpulatorAPIClient()
+    client = DDNavigatorAPIClient()
 
     with patch.object(
         client,
@@ -25,7 +25,7 @@ def test_delete_compound_fails_closed_when_backend_unavailable():
 
 def test_delete_compounds_batch_fails_closed_when_backend_unavailable():
     """Batch delete must not fall back to direct storage writes."""
-    client = ImpulatorAPIClient()
+    client = DDNavigatorAPIClient()
 
     with patch.object(
         client,

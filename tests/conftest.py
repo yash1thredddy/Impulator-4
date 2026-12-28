@@ -1,5 +1,5 @@
 """
-Shared test fixtures for IMPULATOR tests.
+Shared test fixtures for DDNavigator tests.
 """
 import json
 import os

@@ -1,5 +1,5 @@
 """
-Backend API Client for IMPULATOR Frontend.
+Backend API Client for DDNavigator Frontend.
 
 Provides type-safe access to backend API with retry logic and error handling.
 """
@@ -48,8 +48,8 @@ class CompoundListResponse:
             self.compounds = []
 
 
-class ImpulatorAPIClient:
-    """Client for IMPULATOR backend API with retry logic."""
+class DDNavigatorAPIClient:
+    """Client for DDNavigator backend API with retry logic."""
 
     def __init__(
         self,
@@ -1065,17 +1065,17 @@ _session_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
 )
 
 # Singleton pattern with thread-safe initialization
-_api_client: Optional[ImpulatorAPIClient] = None
+_api_client: Optional[DDNavigatorAPIClient] = None
 _api_client_lock = threading.Lock()
 
 
-def get_api_client() -> ImpulatorAPIClient:
+def get_api_client() -> DDNavigatorAPIClient:
     """Get singleton API client instance (thread-safe)."""
     global _api_client
     if _api_client is None:
         with _api_client_lock:
             if _api_client is None:
-                _api_client = ImpulatorAPIClient()
+                _api_client = DDNavigatorAPIClient()
     return _api_client
 
 

@@ -1,12 +1,12 @@
 """Unit tests for PubChem InChIKey resolution methods."""
 import pytest
 from unittest.mock import patch, MagicMock
-from frontend.services.backend_client import ImpulatorAPIClient
+from frontend.services.backend_client import DDNavigatorAPIClient
 
 
 @pytest.fixture
 def client():
-    return ImpulatorAPIClient()
+    return DDNavigatorAPIClient()
 
 
 class TestExtractPubchemSmiles:

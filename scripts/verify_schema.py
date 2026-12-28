@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Schema verification script for IMPULATOR Supabase Postgres database.
+Schema verification script for DDNavigator Supabase Postgres database.
 
 Verifies all 4 tables (jobs, compounds, deleted_compounds, audit_events),
 3 ENUM types, all indexes, constraints, and triggers against expected schema.
@@ -246,7 +246,7 @@ def verify_schema(database_url: str) -> bool:
     failed_count = 0
 
     print("=" * 60)
-    print("IMPULATOR Schema Verification Report")
+    print("DDNavigator Schema Verification Report")
     print("=" * 60)
 
     for name, passed, detail in results:

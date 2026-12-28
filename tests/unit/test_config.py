@@ -22,7 +22,7 @@ class TestSettingsDefaults:
         with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
             settings = Settings(_env_file=None)
 
-        assert settings.APP_NAME == "Impulator"
+        assert settings.APP_NAME == "DDNavigator"
 
     def test_default_app_version(self):
         """Test default application version."""
@@ -315,7 +315,26 @@ class TestAzureSettings:
         with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
             settings = Settings(_env_file=None)
 
+        # Stays "impulator" deliberately: renaming the default would strand
+        # every result ZIP already written to the existing container. The
+        # container rename belongs in its own migration.
         assert settings.AZURE_CONTAINER == "impulator"
+
+    def test_frontend_container_fallback_matches_backend_default(self):
+        """Backend default and frontend fallback must name the same container.
+
+        A deployment that sets only AZURE_CONNECTION_STRING relies on both
+        defaults. When they disagree the backend writes result ZIPs to one
+        container while the frontend reads another, so stored results silently
+        disappear. The rebrand changed one side and not the other; this pins
+        them together.
+        """
+        from backend.config import Settings
+        from frontend.services.azure_storage import _get_container_name
+
+        with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
+            settings = Settings(_env_file=None)
+            assert _get_container_name() == settings.AZURE_CONTAINER
 
     def test_azure_connection_string_empty_default(self):
         """Test Azure connection string is empty by default."""

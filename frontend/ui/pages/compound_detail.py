@@ -1,4 +1,4 @@
-"""Compound detail page for IMPULATOR.
+"""Compound detail page for DDNavigator.
 
 Displays full analysis results with improved UX and organization.
 """
@@ -46,7 +46,7 @@ from frontend.utils import SessionState, sanitize_compound_name
 from frontend.ui.components import render_2d_structure, embed_structure_viewer
 from frontend.ui.components.charts import (
     add_original_compound_marker,
-    apply_impulator_theme,
+    apply_ddnavigator_theme,
     create_gmm_density_overlay,
     create_gmm_probability_bar,
     get_plotly_theme,
@@ -1084,7 +1084,7 @@ def _render_computed_properties(df: pd.DataFrame) -> None:
                         annotation_text="MW ≤ 500",
                     )
                     fig.update_layout(height=300, margin=dict(t=55, b=30, l=30, r=30))
-                    apply_impulator_theme(fig)
+                    apply_ddnavigator_theme(fig)
                     st.plotly_chart(fig, width="stretch", key="mw_logp_scatter")
                     _maybe_embed_structure_viewer(
                         "mw_logp_scatter",
@@ -1160,7 +1160,7 @@ def _render_computed_properties(df: pd.DataFrame) -> None:
                     xaxis_title="TPSA (Å²)",
                     yaxis_title="HBD + HBA",
                 )
-                apply_impulator_theme(fig)
+                apply_ddnavigator_theme(fig)
                 st.plotly_chart(fig, width="stretch", key="absorption_scatter")
                 _maybe_embed_structure_viewer(
                     "absorption_scatter", abs_plot_df, x_col="TPSA", y_col="HBD+HBA"
@@ -1183,7 +1183,7 @@ def _render_computed_properties(df: pd.DataFrame) -> None:
                     height=300,
                     margin=dict(t=40, b=30, l=30, r=30),
                 )
-                apply_impulator_theme(fig)
+                apply_ddnavigator_theme(fig)
                 st.plotly_chart(fig, width="stretch")
             else:
                 st.caption("Absorption space plot requires TPSA + HBD/HBA data")
@@ -1270,7 +1270,7 @@ def _render_computed_properties(df: pd.DataFrame) -> None:
                     margin=dict(t=55, b=40, l=50, r=50),
                     legend=dict(orientation="h", y=-0.15, font=dict(size=11)),
                 )
-                apply_impulator_theme(fig)
+                apply_ddnavigator_theme(fig)
                 st.plotly_chart(fig, width="stretch")
             else:
                 st.caption("Lipinski profile requires ≥3 properties")
@@ -1384,7 +1384,7 @@ def _render_computed_properties(df: pd.DataFrame) -> None:
                     if orig_x is not None and orig_y is not None:
                         add_original_compound_marker(fig, x_val=orig_x, y_val=orig_y)
 
-                    apply_impulator_theme(fig)
+                    apply_ddnavigator_theme(fig)
                     st.plotly_chart(fig, width="stretch", key="psa_npol_scatter_chart")
                     if stats_caption:
                         st.caption(stats_caption)
@@ -1687,7 +1687,7 @@ def _render_activity_analysis(df: pd.DataFrame) -> None:
             ),
         )
         fig.update_traces(textposition="inside", textinfo="percent+label")
-        apply_impulator_theme(fig)
+        apply_ddnavigator_theme(fig)
         st.plotly_chart(fig, width="stretch")
 
     with stats_col:
@@ -1756,7 +1756,7 @@ def _render_activity_analysis(df: pd.DataFrame) -> None:
                     borderwidth=1,
                 ),
             )
-            apply_impulator_theme(fig)
+            apply_ddnavigator_theme(fig)
             st.plotly_chart(fig, width="stretch", key="activity_potency_box")
 
             _maybe_embed_structure_viewer(
@@ -1836,7 +1836,7 @@ def _render_activity_analysis(df: pd.DataFrame) -> None:
                 xaxis=dict(title="Mean pActivity", range=[0, None]),
                 yaxis=dict(title=""),
             )
-            apply_impulator_theme(fig)
+            apply_ddnavigator_theme(fig)
             st.plotly_chart(fig, width="stretch")
 
         st.markdown("---")
@@ -1900,7 +1900,7 @@ def _render_activity_analysis(df: pd.DataFrame) -> None:
                 ),
             )
             fig.update_traces(textposition="inside", textinfo="percent+label")
-            apply_impulator_theme(fig)
+            apply_ddnavigator_theme(fig)
             st.plotly_chart(fig, width="stretch")
 
         st.markdown("---")
@@ -2215,7 +2215,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
                     borderwidth=1,
                 ),
             )
-            apply_impulator_theme(fig)
+            apply_ddnavigator_theme(fig)
             st.plotly_chart(fig, width="stretch", key="sei_bei_plane")
             _maybe_embed_structure_viewer(
                 "sei_bei_plane", plane_df, x_col="SEI", y_col="BEI"
@@ -2280,7 +2280,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
                             font=dict(size=13),
                         ),
                     )
-                    apply_impulator_theme(fig)
+                    apply_ddnavigator_theme(fig)
                     st.plotly_chart(fig, width="stretch", key=ep_chart_key)
                     _maybe_embed_structure_viewer(
                         ep_chart_key, ep_df, x_col=metric, y_col="pActivity"
@@ -2345,7 +2345,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
                     orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0
                 ),
             )
-            apply_impulator_theme(fig)
+            apply_ddnavigator_theme(fig)
             st.plotly_chart(fig, width="stretch")
 
         st.markdown("---")
@@ -2745,7 +2745,7 @@ def _render_pains_analysis(df: pd.DataFrame) -> None:
                 height=min(250, len(patterns) * 30 + 50),
                 margin=dict(t=10, b=10, l=10, r=10),
             )
-            apply_impulator_theme(fig)
+            apply_ddnavigator_theme(fig)
             st.plotly_chart(fig, width="stretch")
 
     # Methodology & References section
@@ -3708,7 +3708,7 @@ def _render_contribution_chart(row: pd.Series) -> None:
             height=300,
             margin=dict(t=40, b=20, l=50, r=50),
         )
-        apply_impulator_theme(fig_radar)
+        apply_ddnavigator_theme(fig_radar)
         st.plotly_chart(fig_radar, width="stretch")
 
     with bar_col:
@@ -3746,7 +3746,7 @@ def _render_contribution_chart(row: pd.Series) -> None:
             margin=dict(t=55, b=30, l=10, r=10),
             showlegend=False,
         )
-        apply_impulator_theme(fig_bar)
+        apply_ddnavigator_theme(fig_bar)
         st.plotly_chart(fig_bar, width="stretch")
 
 
@@ -3892,7 +3892,7 @@ since NSEI and NBEI are derived from the same underlying activity data.
             bargap=0.05,
             showlegend=False,
         )
-        apply_impulator_theme(fig)
+        apply_ddnavigator_theme(fig)
         st.plotly_chart(fig, width="stretch")
 
         # Locked neutral caption (UI-SPEC §Copywriting Contract; Plan 21-02 Site B2).
@@ -4214,7 +4214,7 @@ def _plot_activity_distribution(df: pd.DataFrame) -> None:
             borderwidth=1,
         ),
     )
-    apply_impulator_theme(fig)
+    apply_ddnavigator_theme(fig)
     st.plotly_chart(fig, width="stretch", height=400, key="activity_dist_chart")
     st.caption(
         "💡 **Click legend items** to show/hide activity types. Double-click to isolate."
@@ -4443,7 +4443,7 @@ def _plot_efficiency_scatter(df: pd.DataFrame) -> None:
                 "Click legend items to show/hide groups — stats update instantly."
             )
 
-    apply_impulator_theme(fig)
+    apply_ddnavigator_theme(fig)
     st.plotly_chart(fig, width="stretch", key="efficiency_scatter_chart")
 
     # Embed structure viewer for click-to-view molecules
@@ -4489,7 +4489,7 @@ def _plot_efficiency_by_compound(df: pd.DataFrame) -> None:
             custom_data=eby_cd if eby_cd else None,
         )
         fig.update_layout(height=450, xaxis_tickangle=-45, showlegend=False)
-        apply_impulator_theme(fig)
+        apply_ddnavigator_theme(fig)
         st.plotly_chart(fig, width="stretch", key="eff_by_compound_box")
         _maybe_embed_structure_viewer(
             "eff_by_compound_box", group_df, x_col="ChEMBL_ID", y_col=metric
@@ -4759,7 +4759,7 @@ def _plot_custom(df: pd.DataFrame) -> None:
                     "Click legend items to show/hide groups — stats update instantly."
                 )
 
-        apply_impulator_theme(fig)
+        apply_ddnavigator_theme(fig)
         st.plotly_chart(fig, width="stretch", key="custom_plot_chart")
 
         # Embed structure viewer for hover-to-view molecules (for scatter, box, violin)
@@ -5355,7 +5355,7 @@ def _render_pdb_evidence(
                 height=280,
             )
             fig_donut.update_traces(textinfo="value+percent", textfont_size=13)
-            apply_impulator_theme(fig_donut)
+            apply_ddnavigator_theme(fig_donut)
             st.plotly_chart(fig_donut, width="stretch")
 
         with viz2:
@@ -5404,7 +5404,7 @@ def _render_pdb_evidence(
                         height=280,
                         showlegend=False,
                     )
-                    apply_impulator_theme(fig_res)
+                    apply_ddnavigator_theme(fig_res)
                     st.plotly_chart(fig_res, width="stretch")
 
     st.markdown("---")
@@ -5955,7 +5955,7 @@ def _render_drug_indications(data: dict[str, Any]) -> None:
                     margin=dict(t=40, b=50, l=10, r=10),
                     height=300,
                 )
-                apply_impulator_theme(fig_phase)
+                apply_ddnavigator_theme(fig_phase)
                 st.plotly_chart(fig_phase, width="stretch")
 
         # Right: Top diseases by indication count
@@ -5978,7 +5978,7 @@ def _render_drug_indications(data: dict[str, Any]) -> None:
                     margin=dict(t=40, b=30, l=10, r=10),
                     height=300,
                 )
-                apply_impulator_theme(fig_disease)
+                apply_ddnavigator_theme(fig_disease)
                 st.plotly_chart(fig_disease, width="stretch")
 
         # Compound × Disease heatmap (if multiple compounds)
@@ -6011,7 +6011,7 @@ def _render_drug_indications(data: dict[str, Any]) -> None:
                         margin=dict(t=40, b=10, l=10, r=10),
                         height=max(250, len(pivot) * 30 + 80),
                     )
-                    apply_impulator_theme(fig_heat)
+                    apply_ddnavigator_theme(fig_heat)
                     st.plotly_chart(fig_heat, width="stretch")
 
     st.markdown("---")
@@ -6480,7 +6480,7 @@ def _render_report_tab(data: dict[str, Any]) -> None:
 
 def _render_report_header(data: dict[str, Any], smiles: str) -> None:
     """Render report header with 2D structure, compound name, SMILES."""
-    st.markdown("## 📋 IMPULATOR Compound Analysis Report")
+    st.markdown("## 📋 DDNavigator Compound Analysis Report")
 
     compound_name = data.get("compound_name", "Unknown")
     summary = data.get("summary", {})
@@ -6973,7 +6973,7 @@ def _render_report_bioactivity_donut(df: pd.DataFrame) -> None:
                 orientation="v", yanchor="middle", y=0.5, xanchor="left", x=1.02
             ),
         )
-        apply_impulator_theme(fig)
+        apply_ddnavigator_theme(fig)
         st.plotly_chart(fig, width="stretch", key="report_activity_donut")
 
     with col2:
@@ -7070,7 +7070,7 @@ def _render_report_efficiency_boxplots(df: pd.DataFrame) -> None:
         xaxis_title="Efficiency Metric",
         yaxis_title="Value",
     )
-    apply_impulator_theme(fig)
+    apply_ddnavigator_theme(fig)
     st.plotly_chart(fig, width="stretch", key="report_efficiency_box")
 
     # Enhanced descriptions
@@ -7254,7 +7254,7 @@ def _render_report_efficiency_plane(df: pd.DataFrame) -> None:
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
 
-    apply_impulator_theme(fig)
+    apply_ddnavigator_theme(fig)
     st.plotly_chart(fig, width="stretch", key="report_efficiency_plane")
 
     # Enhanced interpretation with metrics cards
@@ -7527,7 +7527,7 @@ def _render_report_pdb_evidence(df: pd.DataFrame, data: dict[str, Any]) -> None:
             xaxis_title="Number of Structures",
             yaxis_title="",
         )
-        apply_impulator_theme(fig)
+        apply_ddnavigator_theme(fig)
         st.plotly_chart(fig, width="stretch", key="report_pdb_quality")
 
         # List high-quality PDB codes as clickable links
@@ -8717,7 +8717,7 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>IMPULATOR Report - {safe_compound_name}</title>
+    <title>DDNavigator Report - {safe_compound_name}</title>
     <style>
         body {{ font-family: Arial, sans-serif; max-width: 950px; margin: 0 auto; padding: 20px; color: #333; }}
         h1 {{ color: #333; border-bottom: 3px solid #667eea; padding-bottom: 10px; }}
@@ -8747,7 +8747,7 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     </style>
 </head>
 <body>
-    <h1>IMPULATOR Compound Analysis Report</h1>
+    <h1>DDNavigator Compound Analysis Report</h1>
 
     <!-- 1. HEADER -->
     <div class="header">
@@ -9182,7 +9182,7 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     </div>
 
     <footer style="margin-top: 40px; padding-top: 20px; border-top: 2px solid #667eea; color: #666; font-size: 12px; text-align: center;">
-        <p>Generated by <strong>IMPULATOR</strong> | {
+        <p>Generated by <strong>DDNavigator</strong> | {
         datetime.now().strftime("%Y-%m-%d %H:%M")
     }</p>
         <p>💡 <em>Tip: Use Ctrl+P (Cmd+P on Mac) to print this report to PDF</em></p>

@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "impulator"
+name = "ddnavigator"
 version = "2.2.0-dev"
 requires-python = ">=3.11"
 dependencies = [

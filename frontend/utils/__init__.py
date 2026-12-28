@@ -1,4 +1,4 @@
-"""Utilities for IMPULATOR frontend."""
+"""Utilities for DDNavigator frontend."""
 import re
 
 from frontend.utils.session_state import (
@@ -10,7 +10,7 @@ from frontend.utils.session_state import (
     VIEW_COLLECTIONS,
 )
 from frontend.utils.exceptions import (
-    ImpulatorError,
+    DDNavigatorError,
     InvalidSMILESError,
     ProcessingError,
     FileValidationError,
@@ -76,7 +76,7 @@ __all__ = [
     "VIEW_COMPOUND_DETAILS",
     "VIEW_COLLECTIONS",
     # Exceptions
-    "ImpulatorError",
+    "DDNavigatorError",
     "InvalidSMILESError",
     "ProcessingError",
     "FileValidationError",

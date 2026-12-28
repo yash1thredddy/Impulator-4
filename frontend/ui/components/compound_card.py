@@ -1,4 +1,4 @@
-"""Compound card component for IMPULATOR.
+"""Compound card component for DDNavigator.
 
 Displays a compound card in the grid view with summary info.
 Uses RDKit for 2D structure rendering (like the old code).

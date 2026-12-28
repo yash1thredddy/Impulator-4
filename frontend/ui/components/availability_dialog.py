@@ -1,4 +1,4 @@
-"""Availability dialog component for IMPULATOR.
+"""Availability dialog component for DDNavigator.
 
 Shows ChEMBL data availability at different similarity thresholds
 when no data is found at the user's requested threshold.

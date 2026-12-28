@@ -1,1 +1,1 @@
-"""UI Package for IMPULATOR."""
+"""UI Package for DDNavigator."""

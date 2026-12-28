@@ -1,5 +1,5 @@
 """
-Debug script: Trace where similar compounds get dropped in the IMPULATOR pipeline.
+Debug script: Trace where similar compounds get dropped in the DDNavigator pipeline.
 
 Compares ChEMBL REST API raw results vs what our app pipeline retains at each stage.
 """

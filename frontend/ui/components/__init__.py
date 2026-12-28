@@ -1,4 +1,4 @@
-"""Reusable UI components for IMPULATOR."""
+"""Reusable UI components for DDNavigator."""
 from frontend.ui.components.charts import (
     create_scatter_plot,
     create_3d_scatter,

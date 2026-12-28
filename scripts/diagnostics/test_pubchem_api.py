@@ -2,7 +2,7 @@
 PubChem PUG REST API tests for InChIKey -> SMILES resolution.
 
 Validates that PubChem can resolve InChIKeys to SMILES strings,
-which is needed for adding InChIKey as a third input type in IMPULATOR.
+which is needed for adding InChIKey as a third input type in DDNavigator.
 
 Usage:
     python scripts/diagnostics/test_pubchem_api.py

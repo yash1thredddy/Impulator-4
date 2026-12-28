@@ -34,7 +34,7 @@ _blob_service_lock = threading.Lock()
 
 # Local cache directory - use absolute path relative to this module
 # This ensures frontend and backend share the same data directory
-_MODULE_DIR = Path(__file__).parent.parent.parent  # Impulator/
+_MODULE_DIR = Path(__file__).parent.parent.parent  # DDNavigator/
 LOCAL_CACHE_DIR = Path(os.getenv("DATA_DIR", str(_MODULE_DIR / "data"))) / "results"
 LOCAL_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -58,7 +58,12 @@ def _get_connection_string() -> Optional[str]:
 
 
 def _get_container_name() -> str:
-    """Get Azure container name from environment."""
+    """Get Azure container name from environment.
+
+    The fallback must match backend Settings.AZURE_CONTAINER. A deployment
+    that sets only AZURE_CONNECTION_STRING relies on both defaults, so a
+    mismatch makes the backend write results the frontend cannot find.
+    """
     return os.getenv("AZURE_CONTAINER", "impulator")
 
 

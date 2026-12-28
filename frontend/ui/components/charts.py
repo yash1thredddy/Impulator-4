@@ -60,7 +60,7 @@ def _rgba_with_alpha(color: str, alpha: float) -> str:
 
 
 def get_plotly_theme() -> dict:
-    """Return Plotly layout kwargs for the IMPULATOR theme.
+    """Return Plotly layout kwargs for the DDNavigator theme.
 
     The app is locked to light mode (see ``.streamlit/config.toml``),
     so this returns a single fixed palette — no detection branching.
@@ -72,8 +72,8 @@ def get_plotly_theme() -> dict:
     }
 
 
-def apply_impulator_theme(fig: go.Figure) -> go.Figure:
-    """Apply standard IMPULATOR theme to a Plotly figure.
+def apply_ddnavigator_theme(fig: go.Figure) -> go.Figure:
+    """Apply standard DDNavigator theme to a Plotly figure.
 
     Ensures consistent hover behavior and styling across all charts.
     Call this on every figure before rendering with st.plotly_chart.
@@ -176,7 +176,7 @@ def create_scatter_plot(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def add_original_compound_marker(
@@ -257,7 +257,7 @@ def create_histogram(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_gmm_density_overlay(
@@ -292,7 +292,7 @@ def create_gmm_density_overlay(
 
     Returns:
         A ``go.Figure`` with trace z-order ``[histogram, K density curves]``.
-        Calls :func:`apply_impulator_theme` as the LAST step before returning.
+        Calls :func:`apply_ddnavigator_theme` as the LAST step before returning.
     """
     fig = go.Figure()
 
@@ -333,7 +333,7 @@ def create_gmm_density_overlay(
         showlegend=True,
     )
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_gmm_probability_bar(
@@ -354,7 +354,7 @@ def create_gmm_probability_bar(
         A ``go.Figure`` with K stacked horizontal ``go.Bar`` traces.
         Memberships are defensively normalized at construction time
         (``mem / mem.sum()`` — Pitfall 2) so segments always sum to 100%.
-        Calls :func:`apply_impulator_theme` as the LAST step before returning.
+        Calls :func:`apply_ddnavigator_theme` as the LAST step before returning.
     """
     mem = np.asarray(memberships, dtype=float)
     total = mem.sum()
@@ -389,7 +389,7 @@ def create_gmm_probability_bar(
         legend=dict(orientation="h", y=-0.6, yanchor="top"),
     )
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_box_plot(
@@ -426,7 +426,7 @@ def create_box_plot(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_violin_plot(
@@ -464,7 +464,7 @@ def create_violin_plot(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_bar_chart(
@@ -509,7 +509,7 @@ def create_bar_chart(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def _truncate_label(label: str, maxlen: int = HEATMAP_TARGET_LABEL_MAXLEN) -> str:
@@ -550,7 +550,7 @@ def create_bioactivity_heatmap(
     Target tick labels show the target name truncated to
     :data:`HEATMAP_TARGET_LABEL_MAXLEN` chars, with the **full** name kept
     in the hover tooltip. Figure height grows ``~32px`` per member row.
-    Styled via :func:`apply_impulator_theme` as the LAST step.
+    Styled via :func:`apply_ddnavigator_theme` as the LAST step.
 
     Empty / sparse handling: if ``matrix`` is empty (no members or no shared
     targets), an empty themed :class:`~plotly.graph_objects.Figure` is
@@ -574,7 +574,7 @@ def create_bioactivity_heatmap(
     """
     # Empty / no-member / no-target input -> caller branches on len(fig.data).
     if matrix is None or matrix.empty or matrix.shape[1] == 0:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     numeric = matrix.apply(pd.to_numeric, errors="coerce")
 
@@ -625,7 +625,7 @@ def create_bioactivity_heatmap(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 # Canonical IMP component-contribution columns on combined_activities.csv
@@ -697,7 +697,7 @@ def create_chemical_space_scatter(
 
     Returns:
         A themed Plotly ``go.Figure``, or an empty themed figure when there is
-        nothing to plot. Calls :func:`apply_impulator_theme` as the LAST step.
+        nothing to plot. Calls :func:`apply_ddnavigator_theme` as the LAST step.
     """
     # Empty / no-member input -> caller branches on len(fig.data) and shows
     # the "need ≥3 members" sentinel instead of a crash (T-24-07-01).
@@ -784,7 +784,7 @@ def create_chemical_space_scatter(
         if subtitle:
             _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 # IMP band boundaries (Phase 21 integer 0–100 space) drawn as thin grey
@@ -849,11 +849,11 @@ def create_decision_map(
 
     Returns:
         A themed Plotly ``go.Figure``, or an empty themed figure when there is
-        nothing to plot. Calls :func:`apply_impulator_theme` as the LAST step.
+        nothing to plot. Calls :func:`apply_ddnavigator_theme` as the LAST step.
     """
     # Empty / no-member input -> caller branches on len(fig.data).
     if df is None or df.empty:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     plot_df = df.copy()
 
@@ -943,7 +943,7 @@ def create_decision_map(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 # Component weights + raw-score columns for the IMP base score, VERBATIM from
@@ -1012,11 +1012,11 @@ def create_efficiency_plane(
 
     Returns:
         A themed Plotly ``go.Figure``, or an empty themed figure when there is
-        nothing to plot. Calls :func:`apply_impulator_theme` as the LAST step.
+        nothing to plot. Calls :func:`apply_ddnavigator_theme` as the LAST step.
     """
     # Empty / no-member input -> caller branches on len(fig.data).
     if df is None or df.empty or sei_col not in df.columns or bei_col not in df.columns:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     plot_df = df.copy()
     plot_df[sei_col] = pd.to_numeric(plot_df[sei_col], errors="coerce")
@@ -1024,7 +1024,7 @@ def create_efficiency_plane(
     # Drop members with no SEI/BEI coordinate (silent drop — no imputation).
     plot_df = plot_df.dropna(subset=[sei_col, bei_col])
     if plot_df.empty:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     # SMILES rides in customdata for downstream structure-viewer hover wiring.
     if smiles_col and smiles_col in plot_df.columns:
@@ -1137,7 +1137,7 @@ def create_efficiency_plane(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_imp_component_breakdown(
@@ -1179,7 +1179,7 @@ def create_imp_component_breakdown(
 
     Returns:
         A themed Plotly grouped-bar ``go.Figure``, or an empty themed figure
-        when there is nothing to plot. Calls :func:`apply_impulator_theme` as
+        when there is nothing to plot. Calls :func:`apply_ddnavigator_theme` as
         the LAST step.
     """
     cols = component_cols if component_cols is not None else IMP_COMPONENT_COLS
@@ -1239,7 +1239,7 @@ def create_imp_component_breakdown(
             if subtitle:
                 _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_compare_radar(
@@ -1281,7 +1281,7 @@ def create_compare_radar(
     Returns:
         A themed Plotly ``go.Figure`` of overlaid ``go.Scatterpolar`` traces, or
         an empty themed figure when there is nothing to plot. Calls
-        :func:`apply_impulator_theme` as the LAST step.
+        :func:`apply_ddnavigator_theme` as the LAST step.
     """
     # Empty / no-axis / single-member input -> caller branches on len(fig.data).
     if (
@@ -1289,11 +1289,11 @@ def create_compare_radar(
         or per_member_norm.empty
         or name_col not in per_member_norm.columns
     ):
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     axis_cols = [c for c in per_member_norm.columns if c != name_col]
     if not axis_cols:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     # Stable, sorted member order so the qualitative palette maps the SAME member
     # to the SAME color across reruns and across every series-overlay chart.
@@ -1333,7 +1333,7 @@ def create_compare_radar(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_imp_component_radar(
@@ -1415,11 +1415,11 @@ def create_promise_contribution_bar(
 
     Returns:
         A themed Plotly stacked-bar ``go.Figure``, or an empty themed figure
-        when there is nothing to plot. Calls :func:`apply_impulator_theme` as
+        when there is nothing to plot. Calls :func:`apply_ddnavigator_theme` as
         the LAST step.
     """
     if contrib_df is None or contrib_df.empty:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     df = contrib_df.copy()
 
@@ -1430,7 +1430,7 @@ def create_promise_contribution_bar(
 
     component_cols = [c for c in df.columns if c != name_col]
     if not component_cols:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     # Long form: one (member, component, value) row per cell so the stacked bar
     # can color by component (component = stack segment).
@@ -1468,7 +1468,7 @@ def create_promise_contribution_bar(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_imp_contribution_bar(
@@ -1508,13 +1508,13 @@ def create_imp_contribution_bar(
     Returns:
         A themed Plotly ``go.Figure`` with one horizontal bar of 5 weighted
         contributions, or an empty themed figure when there is nothing to plot.
-        Calls :func:`apply_impulator_theme` as the LAST step.
+        Calls :func:`apply_ddnavigator_theme` as the LAST step.
     """
     # Guard None / empty FIRST — never raise on a missing member.
     if member_row is None:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
     if hasattr(member_row, "empty") and member_row.empty:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     def _get(row, key, default):
         try:
@@ -1538,7 +1538,7 @@ def create_imp_contribution_bar(
     base_score = sum(weighted_scores)
     # All-NaN / empty-score row short-circuit (mirrors source :3604).
     if base_score <= 0.005:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     qed_mult = _get(member_row, "QED_Multiplier", 1.0)
     qed_mult = float(qed_mult) if pd.notna(qed_mult) else 1.0
@@ -1574,7 +1574,7 @@ def create_imp_contribution_bar(
         showlegend=False,
     )
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_pareto_plot(
@@ -1623,10 +1623,10 @@ def create_pareto_plot(
 
     Returns:
         A themed Plotly ``go.Figure``, or an empty themed figure when there is
-        nothing to plot. Calls :func:`apply_impulator_theme` as the LAST step.
+        nothing to plot. Calls :func:`apply_ddnavigator_theme` as the LAST step.
     """
     if df is None or df.empty or x_col not in df.columns or y_col not in df.columns:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     plot_df = df.copy()
     hover_name = name_col if (name_col and name_col in plot_df.columns) else None
@@ -1677,7 +1677,7 @@ def create_pareto_plot(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_sar_matrix(
@@ -1713,12 +1713,12 @@ def create_sar_matrix(
 
     Returns:
         A themed Plotly ``go.Figure`` (a ``go.Heatmap``), or an empty themed
-        figure when there is nothing to plot. Calls :func:`apply_impulator_theme`
+        figure when there is nothing to plot. Calls :func:`apply_ddnavigator_theme`
         as the LAST step.
     """
     mat = np.asarray(matrix, dtype=float)
     if mat.ndim != 2 or mat.shape[0] == 0 or mat.shape[1] == 0:
-        return apply_impulator_theme(go.Figure())
+        return apply_ddnavigator_theme(go.Figure())
 
     tick_labels = [_truncate_label(str(label)) for label in labels]
     full_labels = [str(label) for label in labels]
@@ -1753,7 +1753,7 @@ def create_sar_matrix(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_3d_scatter(
@@ -1825,7 +1825,7 @@ def create_3d_scatter(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_correlation_heatmap(
@@ -1870,7 +1870,7 @@ def create_correlation_heatmap(
     if subtitle:
         _apply_subtitle(fig, subtitle)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def create_pair_plot(
@@ -1906,7 +1906,7 @@ def create_pair_plot(
 
     fig.update_traces(diagonal_visible=False)
 
-    return apply_impulator_theme(fig)
+    return apply_ddnavigator_theme(fig)
 
 
 def render_chart_with_viewer(

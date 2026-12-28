@@ -13,7 +13,7 @@ class Settings(BaseSettings):
 
     # Application
     
-    APP_NAME: str = "Impulator"
+    APP_NAME: str = "DDNavigator"
     APP_VERSION: str = "2.2.0-dev"
     DEBUG: bool = False
 
