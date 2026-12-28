@@ -702,16 +702,28 @@ async def calculate_imp_score(
     # (certain cryo-EM and NMR depositions) are evidence that cannot be
     # assessed, not evidence of absence.
     if use_pdb:
+        # PDB_Score.notna() is defence in depth: the mapping above defaults to
+        # 0.0, so a NaN should be unreachable, but (1 - NaN) would propagate
+        # into IMP_Base_Score and break the [0.0, 1.0] contract. Treating it as
+        # absent degrades to the neutral path instead of emitting NaN.
         has_pdb_evidence = (
-            (df['PDB_Num_Structures'] > 0) & df['PDB_Best_Resolution'].notna()
+            (df['PDB_Num_Structures'] > 0)
+            & df['PDB_Best_Resolution'].notna()
+            & df['PDB_Score'].notna()
         )
     else:
         has_pdb_evidence = pd.Series(False, index=df.index)
 
     # Per-row: 1.00 where the PDB term applies, 0.85 where it is omitted.
     weight_divisor = np.where(has_pdb_evidence, 1.0, BASE_WEIGHT_WITHOUT_PDB)
+    # Clipped at point of use like every other component (see the efficiency,
+    # distance and interference scorers). compute_pdb_evidence_score already
+    # bounds its output, but IMP_Final_Score itself is never clamped, so it
+    # stays inside [0, 1] only while each term honours its own range.
     pdb_term = np.where(
-        has_pdb_evidence, WEIGHT_PDB * (1.0 - df['PDB_Score']), 0.0
+        has_pdb_evidence,
+        WEIGHT_PDB * (1.0 - df['PDB_Score'].clip(0.0, 1.0)),
+        0.0,
     )
 
     df['IMP_Base_Score'] = (

@@ -872,6 +872,54 @@ class TestPDBEvidenceDirection:
         )
 
 
+class TestPDBEvidenceRobustness:
+    """The inverted term must not let bad PDB data escape the [0,1] contract.
+
+    IMP_Final_Score is never clamped, so it stays in range only while each
+    component honours its own.
+    """
+
+    def _cohort(self):
+        return pd.DataFrame({
+            'SEI': [8.0, 8.0], 'BEI': [22.0, 22.0],
+            'NSEI': [2.0, 2.0], 'NBEI': [0.3, 0.3],
+            'Angle_SEI_BEI': [45.0, 45.0], 'Modulus_SEI_BEI': [25.0, 25.0],
+            'QED': [0.7, 0.7], 'SMILES': ['CCO', 'CCCO'],
+            'PAINS_Violation': [0, 0], 'Aggregator_Risk': [0, 0],
+            'Redox_Reactive': [0, 0], 'Fluorescence_Interference': [0, 0],
+            'Thiol_Reactive': [0, 0],
+        })
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_nan_pdb_score_degrades_to_neutral(self, mock_fetch, mock_client):
+        """A NaN score must not propagate through (1 - score)."""
+        mock_fetch.return_value = {
+            "pdb_score": float("nan"), "num_structures": 5,
+            "num_high_quality": 5, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": ["1ABC"], "resolutions": [1.5] * 5,
+        }
+        result = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+
+        assert result['IMP_Final_Score'].notna().all()
+        assert ((result['IMP_Final_Score'] >= 0.0)
+                & (result['IMP_Final_Score'] <= 1.0)).all()
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_out_of_range_pdb_score_is_clipped(self, mock_fetch, mock_client):
+        """A corrupted cached score must not drive the term negative."""
+        mock_fetch.return_value = {
+            "pdb_score": 1.8, "num_structures": 5,
+            "num_high_quality": 5, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": ["1ABC"], "resolutions": [1.4] * 5,
+        }
+        result = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+
+        assert ((result['IMP_Final_Score'] >= 0.0)
+                & (result['IMP_Final_Score'] <= 1.0)).all()
+        # 1.8 must behave exactly as a perfect 1.0 would
+        assert (result['PDB_Contribution'] == pytest.approx(0.0, abs=1e-9)).all()
+
+
 class TestGoldenFixtures:
     """Regression tests using golden compound fixtures to detect scoring drift."""
 
