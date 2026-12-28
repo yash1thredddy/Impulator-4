@@ -916,8 +916,11 @@ class TestPDBEvidenceRobustness:
 
         assert ((result['IMP_Final_Score'] >= 0.0)
                 & (result['IMP_Final_Score'] <= 1.0)).all()
-        # 1.8 must behave exactly as a perfect 1.0 would
-        assert (result['PDB_Contribution'] == pytest.approx(0.0, abs=1e-9)).all()
+        # 1.8 must behave exactly as a perfect 1.0 would.
+        # Compared per element: `Series == pytest.approx(x)` evaluates to all
+        # False regardless of the values.
+        for contrib in result['PDB_Contribution']:
+            assert contrib == pytest.approx(0.0, abs=1e-9)
 
 
 class TestGoldenFixtures:
