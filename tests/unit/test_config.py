@@ -320,6 +320,24 @@ class TestAzureSettings:
         # container rename belongs in its own migration.
         assert settings.AZURE_CONTAINER == "impulator"
 
+    def test_frontend_container_fallback_matches_backend_default(self):
+        """Backend default and frontend fallback must name the same container.
+
+        A deployment that sets only AZURE_CONNECTION_STRING relies on both
+        defaults. When they disagree the backend writes result ZIPs to one
+        container while the frontend reads another, so stored results silently
+        disappear. The rebrand changed one side and not the other; this pins
+        them together.
+        """
+        import os
+        from unittest.mock import patch as _patch
+
+        from frontend.services.azure_storage import _get_container_name
+
+        with _patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
+            settings = Settings(_env_file=None)
+            assert _get_container_name() == settings.AZURE_CONTAINER
+
     def test_azure_connection_string_empty_default(self):
         """Test Azure connection string is empty by default."""
         from backend.config import Settings
