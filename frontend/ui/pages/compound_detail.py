@@ -83,9 +83,14 @@ def _row_has_pdb_evidence(row) -> bool:
     Mirrors has_pdb_evidence in backend.modules.imp_scoring: the term needs at
     least one structure reporting a resolution.
     """
+    if row is None:
+        # The HTML report builds its formula lines even when no row has a
+        # valid IMP score; treat that as no evidence rather than crashing
+        # before the download is produced.
+        return False
     try:
         n_structures = float(row.get("PDB_Num_Structures", 0) or 0)
-    except (TypeError, ValueError):
+    except (AttributeError, TypeError, ValueError):
         return False
     return (
         n_structures > 0
