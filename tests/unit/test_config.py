@@ -315,7 +315,10 @@ class TestAzureSettings:
         with patch.dict(os.environ, {'TESTING': 'true'}, clear=True):
             settings = Settings(_env_file=None)
 
-        assert settings.AZURE_CONTAINER == "ddnavigator"
+        # Stays "impulator" deliberately: renaming the default would strand
+        # every result ZIP already written to the existing container. The
+        # container rename belongs in its own migration.
+        assert settings.AZURE_CONTAINER == "impulator"
 
     def test_azure_connection_string_empty_default(self):
         """Test Azure connection string is empty by default."""
