@@ -91,7 +91,7 @@ class Settings(BaseSettings):
 
     # Azure Blob (single source of truth)
     AZURE_CONNECTION_STRING: str = ""
-    AZURE_CONTAINER: str = "ddnavigator"
+    AZURE_CONTAINER: str = "impulator"
 
     # CORS (comma-separated string in .env, parsed to list)
     # HF Spaces origins are handled by allow_origin_regex in CORS middleware,

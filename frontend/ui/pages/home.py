@@ -13,6 +13,7 @@ from typing import Optional, Any
 
 import streamlit as st
 
+from frontend.config import config
 from frontend.services import get_api_client, get_compounds_cached
 from frontend.utils import SessionState
 from frontend.ui.components import render_compound_grid, render_compound_list
@@ -373,7 +374,8 @@ def _render_empty_state() -> None:
     """Render an informative empty state for new users."""
     st.markdown(
         '<div style="text-align:center;padding:40px 20px;">'
-        '<h2 style="margin-bottom:8px;">Welcome to DDNavigator</h2><p style="margin-top:0;opacity:0.75;">Separating the Wheat from the Chaff</p>'
+        f'<h2 style="margin-bottom:8px;">Welcome to {config.APP_NAME}</h2>'
+        f'<p style="margin-top:0;opacity:0.75;">{config.APP_TAGLINE}</p>'
         '<p style="opacity:0.7;font-size:16px;margin-bottom:24px;">'
         'Analyze chemical compounds for Invalid Metabolic Panaceas (IMPs)</p>'
         '<div style="display:flex;justify-content:center;gap:32px;margin-bottom:32px;flex-wrap:wrap;">'
