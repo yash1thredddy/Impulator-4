@@ -17,6 +17,7 @@ import streamlit as st  # noqa: E402
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from frontend.config import config  # noqa: E402
 from frontend.utils import SessionState, VIEW_HOME, VIEW_ANALYZE, VIEW_COMPOUND_DETAILS, VIEW_COLLECTIONS  # noqa: E402
 from frontend.ui.components import render_sidebar  # noqa: E402
 from frontend.ui.pages import (  # noqa: E402
@@ -39,7 +40,7 @@ def main():
     """Main application entry point."""
     # Page configuration - must be first Streamlit command
     st.set_page_config(
-        page_title="DDNavigator – Separating the Wheat from the Chaff",
+        page_title=f"{config.APP_NAME} – {config.APP_TAGLINE}",
         page_icon="frontend/static/ddn-favicon.svg",
         layout="wide",
         initial_sidebar_state="expanded",
