@@ -528,9 +528,13 @@ def compute_pdb_evidence_score(resolutions: Sequence[float | None]) -> float:
         high_quality_fraction = (structures better than 2.0 A) / N
         best_resolution      = 1.0 at <= 1.5 A, 0.0 at >= 4.0 A, linear between
 
-    N counts only structures that report a resolution. Entries without one
-    (certain cryo-EM and NMR depositions) are excluded from all three terms
+    N counts only structures that report a usable resolution. Entries without
+    one (certain cryo-EM and NMR depositions) are excluded from all three terms
     rather than scored as zero, so they neither inflate nor deflate the result.
+    NaN, infinite and non-positive values are treated the same way: a NaN would
+    otherwise propagate through min() and make the whole score NaN, breaking the
+    documented [0.0, 1.0] contract, and a non-positive resolution is impossible
+    in practice and would score as a perfect structure.
 
     Args:
         resolutions: Resolutions in Angstroms; None for entries without one.
@@ -538,7 +542,11 @@ def compute_pdb_evidence_score(resolutions: Sequence[float | None]) -> float:
     Returns:
         Score in [0.0, 1.0]. Returns 0.0 when no resolution is reported.
     """
-    resolved = [r for r in resolutions if r is not None]
+    resolved = [
+        r
+        for r in resolutions
+        if r is not None and math.isfinite(r) and r > 0.0
+    ]
     if not resolved:
         return 0.0
 

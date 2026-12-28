@@ -252,7 +252,7 @@ class TestIMPScoreNewWeights:
     """Tests for new IMP Score weight system (5 components, direct percentages)."""
 
     async def test_imp_score_new_weights(self, mock_client):
-        """Verify new weight system: 45/20/15/15/5, no normalization."""
+        """Verify the weight system: 45/15/10/15/15, renormalized with PDB off."""
         df = pd.DataFrame({
             'SEI': [5.0, 10.0, 15.0],
             'BEI': [20.0, 25.0, 30.0],
@@ -275,14 +275,16 @@ class TestIMPScoreNewWeights:
         assert 'Interference_Contribution' in result.columns
         assert 'IMP_Final_Score' in result.columns
 
-        # Angle is optimal (45 deg) -> Angle_Score = 1.0
-        # Angle_Contribution = 0.15 * 1.0 * 1.0 (QED=1) = 0.15
+        # Angle is optimal (45 deg) -> Angle_Score = 1.0. With use_pdb=False the
+        # four remaining weights are renormalized by BASE_WEIGHT_WITHOUT_PDB, so
+        # Angle_Contribution = (WEIGHT_ANGLE / 0.85) * 1.0 * 1.0 (QED=1).
+        expected_angle = WEIGHT_ANGLE / BASE_WEIGHT_WITHOUT_PDB
         for i, contrib in enumerate(result['Angle_Contribution']):
-            assert abs(contrib - 0.15) < 0.01, \
-                f"Row {i}: Angle_Contribution should be ~0.15, got {contrib}"
+            assert contrib == pytest.approx(expected_angle, abs=0.01), \
+                f"Row {i}: Angle_Contribution should be ~{expected_angle:.4f}, got {contrib}"
 
-        # Interference is clean -> Interference_Score = 0.0
-        # Interference_Contribution = 0.15 * 0.0 * 1.0 = 0.0
+        # Interference is clean -> Interference_Score = 0.0, so its contribution
+        # is zero whatever the weight or divisor.
         for i, contrib in enumerate(result['Interference_Contribution']):
             assert abs(contrib - 0.0) < 0.01, \
                 f"Row {i}: Interference_Contribution should be ~0.0, got {contrib}"
@@ -754,6 +756,122 @@ class TestCreatePdbSummary:
         assert result.empty
 
 
+class TestPDBEvidenceDirection:
+    """The PDB term must lower the artifact probability, not raise it.
+
+    IMP is a false-positive probability, so an experimentally observed
+    target:ligand complex is exonerating evidence. Before 2026-12-28 the term
+    was added directly, meaning crystallographic validation made a compound look
+    MORE artifact-like.
+    """
+
+    def _cohort(self):
+        return pd.DataFrame({
+            'SEI': [8.0, 8.0, 8.0],
+            'BEI': [22.0, 22.0, 22.0],
+            'NSEI': [2.0, 2.0, 2.0],
+            'NBEI': [0.3, 0.3, 0.3],
+            'Angle_SEI_BEI': [45.0, 45.0, 45.0],
+            'Modulus_SEI_BEI': [25.0, 25.0, 25.0],
+            'QED': [1.0, 1.0, 1.0],
+            'SMILES': ['CCO', 'CCCO', 'CCCCO'],
+            'PAINS_Violation': [0, 0, 0],
+            'Aggregator_Risk': [0, 0, 0],
+            'Redox_Reactive': [0, 0, 0],
+            'Fluorescence_Interference': [0, 0, 0],
+            'Thiol_Reactive': [0, 0, 0],
+        })
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_strong_evidence_lowers_score_below_no_evidence(
+        self, mock_fetch, mock_client
+    ):
+        """A well-validated compound must score lower than an uncrystallised one."""
+        mock_fetch.return_value = {
+            "pdb_score": 1.0, "num_structures": 20,
+            "num_high_quality": 20, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": ["1ABC"],
+            "resolutions": [1.4] * 20,
+        }
+        validated = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+
+        mock_fetch.return_value = {
+            "pdb_score": 0.0, "num_structures": 0,
+            "num_high_quality": 0, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": [], "resolutions": [],
+        }
+        uncrystallised = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+
+        assert (
+            validated['IMP_Final_Score'].iloc[0]
+            < uncrystallised['IMP_Final_Score'].iloc[0]
+        )
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_perfect_evidence_contributes_nothing(self, mock_fetch, mock_client):
+        mock_fetch.return_value = {
+            "pdb_score": 1.0, "num_structures": 5,
+            "num_high_quality": 5, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": ["1ABC"],
+            "resolutions": [1.2] * 5,
+        }
+        result = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+        for contrib in result['PDB_Contribution']:
+            assert contrib == pytest.approx(0.0, abs=1e-9)
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_no_structures_matches_pdb_disabled(self, mock_fetch, mock_client):
+        """Absence of structures is no information, not evidence of an artifact."""
+        mock_fetch.return_value = {
+            "pdb_score": 0.0, "num_structures": 0,
+            "num_high_quality": 0, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": [], "resolutions": [],
+        }
+        enabled = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+        disabled = await calculate_imp_score(mock_client, self._cohort(), use_pdb=False)
+
+        assert enabled['IMP_Final_Score'].iloc[0] == pytest.approx(
+            disabled['IMP_Final_Score'].iloc[0], abs=0.0001
+        )
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_unassessable_structures_treated_as_absent(
+        self, mock_fetch, mock_client
+    ):
+        """Depositions with no reported resolution cannot be scored either way."""
+        mock_fetch.return_value = {
+            "pdb_score": 0.0, "num_structures": 3,
+            "num_high_quality": 0, "num_medium_quality": 0,
+            "num_poor_quality": 0, "pdb_ids": ["1ABC", "2DEF", "3GHI"],
+            "resolutions": [None, None, None],
+        }
+        unassessable = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+        disabled = await calculate_imp_score(mock_client, self._cohort(), use_pdb=False)
+
+        assert unassessable['IMP_Final_Score'].iloc[0] == pytest.approx(
+            disabled['IMP_Final_Score'].iloc[0], abs=0.0001
+        )
+
+    @patch("backend.modules.imp_scoring._fetch_pdb_for_compound", new_callable=AsyncMock)
+    async def test_poor_evidence_scores_above_no_evidence(self, mock_fetch, mock_client):
+        """A single low-resolution complex is weaker than silence.
+
+        This is the manuscript's quaternized-N+ caveat: a poor-quality complex
+        of a promiscuous compound is not validation.
+        """
+        mock_fetch.return_value = {
+            "pdb_score": 0.15, "num_structures": 1,
+            "num_high_quality": 0, "num_medium_quality": 0,
+            "num_poor_quality": 1, "pdb_ids": ["1ABC"], "resolutions": [3.8],
+        }
+        poor = await calculate_imp_score(mock_client, self._cohort(), use_pdb=True)
+        disabled = await calculate_imp_score(mock_client, self._cohort(), use_pdb=False)
+
+        assert (
+            poor['IMP_Final_Score'].iloc[0] > disabled['IMP_Final_Score'].iloc[0]
+        )
+
+
 class TestGoldenFixtures:
     """Regression tests using golden compound fixtures to detect scoring drift."""
 
@@ -962,10 +1080,10 @@ class TestBuildComponentScores:
         row = self._make_scored_row()
         result = _build_component_scores(row)
         assert result["efficiency"]["weight"] == "45%"
-        assert result["distance"]["weight"] == "20%"
-        assert result["angle"]["weight"] == "15%"
+        assert result["distance"]["weight"] == "15%"
+        assert result["angle"]["weight"] == "10%"
         assert result["interference"]["weight"] == "15%"
-        assert result["pdb"]["weight"] == "5%"
+        assert result["pdb"]["weight"] == "15%"
 
     def test_values_populated(self):
         """Each component has value, weight, contribution, description keys."""

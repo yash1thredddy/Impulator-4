@@ -3,11 +3,13 @@ Integration tests for IMP Score scoring system.
 
 Tests the complete IMP Score pipeline with weights (sum to 100%):
 - Efficiency: 45%
-- Distance: 20%
-- Angle: 15%
+- Distance: 15%
+- Angle: 10%
 - Interference: 15%
-- PDB: 5%
+- PDB: 15%
 - QED Multiplier: 0.75 + 0.25 * QED
+
+With PDB disabled the four remaining weights are renormalized by 1/0.85.
 """
 
 import pytest
@@ -41,10 +43,10 @@ class TestIMPScoreWeightConstants:
     def test_individual_weights(self):
         """Verify individual weight values."""
         assert abs(WEIGHT_EFFICIENCY - 0.45) < 0.001, "Efficiency should be 45%"
-        assert abs(WEIGHT_DISTANCE - 0.20) < 0.001, "Distance should be 20%"
-        assert abs(WEIGHT_ANGLE - 0.15) < 0.001, "Angle should be 15%"
+        assert abs(WEIGHT_DISTANCE - 0.15) < 0.001, "Distance should be 15%"
+        assert abs(WEIGHT_ANGLE - 0.10) < 0.001, "Angle should be 10%"
         assert abs(WEIGHT_INTERFERENCE - 0.15) < 0.001, "Interference should be 15%"
-        assert abs(WEIGHT_PDB - 0.05) < 0.001, "PDB should be 5%"
+        assert abs(WEIGHT_PDB - 0.15) < 0.001, "PDB should be 15%"
 
     def test_qed_multiplier_constants(self):
         """Verify QED multiplier formula constants."""
@@ -97,11 +99,15 @@ class TestIMPScoreFullPipeline:
         mock_client = AsyncMock(spec=httpx.AsyncClient)
         result = await calculate_imp_score(mock_client, sample_dataframe, use_pdb=False)
 
-        # Contributions include QED multiplier, so they sum to FINAL score
+        # Contributions include QED multiplier, so they sum to FINAL score.
+        # All five must be summed: omitting Interference_Contribution only
+        # looked correct because this fixture carries no interference flags,
+        # which would have masked any error in that term.
         total_contrib = (
             result['Efficiency_Contribution'].iloc[0] +
             result['Angle_Contribution'].iloc[0] +
             result['Distance_Contribution'].iloc[0] +
+            result['Interference_Contribution'].iloc[0] +
             result['PDB_Contribution'].iloc[0]
         )
 
@@ -150,22 +156,22 @@ class TestIMPScoreFullPipeline:
 
         # Verify component weights (direct percentages, no normalization)
         assert breakdown['component_scores']['efficiency']['weight'] == '45%'
-        assert breakdown['component_scores']['distance']['weight'] == '20%'
-        assert breakdown['component_scores']['angle']['weight'] == '15%'
+        assert breakdown['component_scores']['distance']['weight'] == '15%'
+        assert breakdown['component_scores']['angle']['weight'] == '10%'
         assert breakdown['component_scores']['interference']['weight'] == '15%'
-        assert breakdown['component_scores']['pdb']['weight'] == '5%'
+        assert breakdown['component_scores']['pdb']['weight'] == '15%'
 
 
 class TestDirectWeights:
     """Test that direct weights sum to 100%."""
 
     def test_direct_weights(self):
-        """Verify direct weights: 45/20/15/15/5 = 100%."""
+        """Verify direct weights: 45/15/10/15/15 = 100%."""
         assert abs(WEIGHT_EFFICIENCY - 0.45) < 0.001
-        assert abs(WEIGHT_DISTANCE - 0.20) < 0.001
-        assert abs(WEIGHT_ANGLE - 0.15) < 0.001
+        assert abs(WEIGHT_DISTANCE - 0.15) < 0.001
+        assert abs(WEIGHT_ANGLE - 0.10) < 0.001
         assert abs(WEIGHT_INTERFERENCE - 0.15) < 0.001
-        assert abs(WEIGHT_PDB - 0.05) < 0.001
+        assert abs(WEIGHT_PDB - 0.15) < 0.001
 
         total = WEIGHT_EFFICIENCY + WEIGHT_DISTANCE + WEIGHT_ANGLE + WEIGHT_INTERFERENCE + WEIGHT_PDB
         assert abs(total - 1.0) < 0.001, f"Weights should sum to 100%, got {total * 100}%"

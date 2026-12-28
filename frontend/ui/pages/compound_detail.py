@@ -2036,7 +2036,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
                     f"{mean_mod:.2f}",
                     delta=f"Best: {mod_vals.max():.2f}",
                     delta_color="off",
-                    help="**Efficiency Modulus** = √(SEI² + BEI²)\nOverall efficiency magnitude. Higher = more efficient.\nThe best-in-class compound sets the distance benchmark for IMP scoring (20% weight).",
+                    help="**Efficiency Modulus** = √(SEI² + BEI²)\nOverall efficiency magnitude. Higher = more efficient.\nThe best-in-class compound sets the distance benchmark for IMP scoring (15% weight).",
                 )
 
             st.caption(
@@ -2463,7 +2463,7 @@ def _render_efficiency_analysis(df: pd.DataFrame) -> None:
 
 **Efficiency Plane Geometry:**
 - **Angle** (0–90°): Development trajectory. 45° = optimal balanced development. <35° = hydrophobic-biased (aggregation risk). >55° = polar-biased (permeability issues).
-- **Modulus** √(SEI² + BEI²): Overall efficiency magnitude. Best-in-class sets the distance benchmark (20% of IMP score).
+- **Modulus** √(SEI² + BEI²): Overall efficiency magnitude. Best-in-class sets the distance benchmark (15% of IMP score).
 
 **Outlier Detection:** IQR method flags compounds >Q3 + 1.5×IQR. Outliers in SEI/BEI → high efficiency Z-scores → high IMP Efficiency Score → higher IMP risk.
         """)
@@ -2985,7 +2985,7 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             st.metric(
                 "Distance",
                 f"{dist_score:.3f}" if pd.notna(dist_score) else "N/A",
-                help="Weight: 20%",
+                help="Weight: 15%",
             )
             if pd.notna(dist_score):
                 st.progress(max(0.0, min(1.0, float(dist_score))))
@@ -3002,7 +3002,7 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             st.metric(
                 "Angle Score",
                 f"{ang_score:.3f}" if pd.notna(ang_score) else "N/A",
-                help="Weight: 15%. A normalized [0,1] IMP penalty for how far the "
+                help="Weight: 10%. A normalized [0,1] IMP penalty for how far the "
                 "trajectory angle sits from the optimal 45° — this is NOT the angle "
                 "itself (the geometric angle in degrees is shown just below).",
             )
@@ -3051,7 +3051,7 @@ def _render_imp_score_breakdown(df: pd.DataFrame) -> None:
             st.metric(
                 "PDB Evidence",
                 f"{pdb_score:.3f}" if pd.notna(pdb_score) else "N/A",
-                help="Weight: 5%",
+                help="Weight: 15%, entered as (1 - score): strong structural evidence lowers the IMP score.",
             )
             if pd.notna(pdb_score):
                 st.progress(max(0.0, min(1.0, float(pdb_score))))
@@ -3772,10 +3772,10 @@ def _render_imp_score_analysis(df: pd.DataFrame) -> None:
 | Component | Weight | Description |
 |-----------|--------|-------------|
 | **Efficiency Outlier** | 45% | How exceptional are SEI and BEI metrics? |
-| **Distance to Best** | 20% | How close to the best performer? |
-| **Development Angle** | 15% | Is the compound balanced? 45° is optimal |
+| **Distance to Best** | 15% | How close to the best performer? |
+| **Development Angle** | 10% | Is the compound balanced? 45° is optimal |
 | **Assay Interference** | 15% | Scored flags / 5 (PAINS, Aggregator, Thiol, Redox, Fluorescence). BRENK/NIH display-only. |
-| **PDB Evidence** | 5% | Structural validation from crystallography |
+| **PDB Evidence** | 15% | Structural validation from crystallography. Entered inverted: strong evidence *lowers* the IMP score. Omitted (weights renormalized) when no structure reports a resolution. |
 
 **QED Multiplier:** `0.75 + 0.25 × QED`
 - Floor at 75% (even QED=0 retains most of score)
@@ -6774,10 +6774,10 @@ def _render_report_imp_score_calculation(df: pd.DataFrame) -> None:
     component_data = []
     components = [
         ("Efficiency_Score", "Efficiency", "45%"),
-        ("Distance_Score", "Distance", "20%"),
-        ("Angle_Score", "Angle", "15%"),
+        ("Distance_Score", "Distance", "15%"),
+        ("Angle_Score", "Angle", "10%"),
         ("Interference_Score", "Interference", "15%"),
-        ("PDB_Score", "PDB Evidence", "5%"),
+        ("PDB_Score", "PDB Evidence", "15%"),
     ]
 
     for col, name, weight in components:
@@ -7593,7 +7593,7 @@ def _render_report_pdb_evidence(df: pd.DataFrame, data: dict[str, Any]) -> None:
         <div style="background-color: #e3f2fd; padding: 15px; border-radius: 8px; border-left: 4px solid #1976d2; margin-top: 15px; color: #0d47a1;">
             <strong style="color: #0d47a1;">📊 Resolution Quality:</strong><br>
             High-resolution structures (&lt;2.0Å) provide the most reliable structural validation.
-            PDB Score component contributes 5% to final IMP score.
+            PDB Score component contributes 15% to final IMP score.
             <ul style="margin-top: 10px; margin-bottom: 5px; color: #0d47a1;">
                 <li><strong>⭐⭐⭐⭐⭐ High (&lt;2.0Å):</strong> Excellent resolution - high confidence in binding mode</li>
                 <li><strong>⭐⭐⭐ Medium (2-3Å):</strong> Good resolution - reliable structural information</li>
@@ -8253,10 +8253,10 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     if best_row is not None:
         components = [
             ("Efficiency_Score", "Efficiency", "45%"),
-            ("Distance_Score", "Distance", "20%"),
-            ("Angle_Score", "Angle", "15%"),
+            ("Distance_Score", "Distance", "15%"),
+            ("Angle_Score", "Angle", "10%"),
             ("Interference_Score", "Interference", "15%"),
-            ("PDB_Score", "PDB Evidence", "5%"),
+            ("PDB_Score", "PDB Evidence", "15%"),
         ]
         for col, name, weight in components:
             if col in best_row.index and not pd.isna(best_row[col]):
@@ -9079,7 +9079,7 @@ def _generate_html_report(data: dict[str, Any], df: pd.DataFrame) -> str:
     <div class="info">
         <strong>📊 Resolution Quality:</strong><br>
         High-resolution structures (&lt;2.0Å) provide the most reliable structural validation.
-        PDB Score component contributes 5% to final IMP score.
+        PDB Score component contributes 15% to final IMP score.
         <ul style="margin-top: 10px; margin-bottom: 5px;">
             <li><strong>⭐⭐⭐⭐⭐ High (&lt;2.0Å):</strong> Excellent resolution - high confidence in binding mode</li>
             <li><strong>⭐⭐⭐ Medium (2-3Å):</strong> Good resolution - reliable structural information</li>

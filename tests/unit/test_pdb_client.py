@@ -16,6 +16,7 @@ asyncio_mode = auto in pytest.ini -- no @pytest.mark.asyncio needed.
 """
 
 import inspect
+import math
 import time
 
 import httpx
@@ -475,6 +476,45 @@ class TestComputePDBEvidenceScore:
         assert (
             PDB_WEIGHT_ABUNDANCE + PDB_WEIGHT_QUALITY + PDB_WEIGHT_BEST_RESOLUTION
         ) == pytest.approx(1.0)
+
+    def test_nan_resolution_does_not_poison_the_score(self):
+        """A NaN entry is excluded, not propagated through min()."""
+        nan = float("nan")
+        with_nan = compute_pdb_evidence_score([1.4, nan, 1.8])
+        without = compute_pdb_evidence_score([1.4, 1.8])
+
+        assert not math.isnan(with_nan)
+        assert with_nan == pytest.approx(without)
+
+    def test_nan_only_scores_zero(self):
+        assert compute_pdb_evidence_score([float("nan")]) == 0.0
+
+    def test_infinite_resolution_excluded(self):
+        assert compute_pdb_evidence_score(
+            [1.4, float("inf"), 1.8]
+        ) == pytest.approx(compute_pdb_evidence_score([1.4, 1.8]))
+
+    @pytest.mark.parametrize("bad", [0.0, -1.0])
+    def test_non_positive_resolution_excluded(self, bad):
+        """A non-positive resolution is impossible and must not score as perfect."""
+        assert compute_pdb_evidence_score(
+            [bad, 2.5]
+        ) == pytest.approx(compute_pdb_evidence_score([2.5]))
+
+    @pytest.mark.parametrize(
+        "resolutions",
+        [
+            [float("nan")],
+            [1.4, float("nan")],
+            [0.0],
+            [-2.0, float("inf"), None],
+            [1.0, 2.0, 3.0, 4.0, 5.0],
+        ],
+    )
+    def test_score_always_within_contract(self, resolutions):
+        score = compute_pdb_evidence_score(resolutions)
+        assert not math.isnan(score)
+        assert 0.0 <= score <= 1.0
 
 
 # ---------------------------------------------------------------------------

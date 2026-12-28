@@ -55,6 +55,7 @@ WEIGHTS (sum to 100%; renormalized by 1/0.85 when PDB is disabled):
   Angle:         10%  (deviation from optimal 45 degrees)
   Interference:  15%  (scored flags / 5)
   PDB:           15%  (abundance + high-quality fraction + best resolution)
+                      entered as (1 - PDB_Score); omitted when no usable structure
 
 CLASSIFICATION:
   0.90 - 1.00  Exceptional IMP   Priority 1  DEPRIORITIZE
@@ -628,8 +629,14 @@ If `use_pdb=False` (e.g., for offline analysis or faster processing):
 - PDB Score = 0.0 for all compounds
 - PDB columns are populated with zeros/empty strings
 - The remaining four weights are renormalized by 1/0.85, so the attainable range
-  stays 0-1 and a compound's score does not shift merely because the toggle moved
+  stays 0-1 and the four components keep their relative proportions
 - Component contributions are renormalized by the same divisor
+
+Renormalization removes the systematic downward bias, not every difference. A
+compound's score can still differ between the two modes, because with PDB
+enabled the evidence term contributes on its own merits: scores are only
+directly comparable within a mode, not across the toggle. Any cohort reported in
+one mode should be reported in that mode throughout.
 
 Before 2026-12-23 the base score was capped at the sum of the non-PDB weights with PDB off. The same
 compound therefore scored lower without PDB than with it, which could move it
@@ -650,10 +657,37 @@ IMP Base Score = 0.45 x Efficiency_Score
                + 0.15 x Distance_Score
                + 0.10 x Angle_Score
                + 0.15 x Interference_Score
-               + 0.15 x PDB_Score
+               + 0.15 x (1 - PDB_Score)      <- only when usable structures exist
 ```
 
-With PDB enabled the weights already sum to 1.00. With PDB disabled the base score is divided by 0.85 so the four remaining components are renormalized to 1.00.
+**The PDB term is inverted, and that is deliberate.** The IMP score is a
+false-positive probability, so the first four components are suspicion signals:
+the higher each one is, the more artifact-like the compound. Structural evidence
+runs the other way. An experimentally observed target:ligand complex is the
+strongest available confirmation that the compound binds something real, so it
+must pull the score *down*. Adding `PDB_Score` directly (the behaviour before
+2026-12-28) made crystallographic validation raise the artifact probability,
+which contradicts both the definition of the score and the stated purpose of
+Component 5.
+
+**Absence of structures is not evidence of an artifact.** Most natural products
+have never been crystallised; charging them 0.15 for that would turn the
+component into a proxy for research attention. A compound with no usable
+structure therefore has the PDB term omitted entirely and the remaining four
+weights renormalized by 1/0.85 - the same path as `use_pdb=False`. "Usable"
+means at least one structure reporting a resolution: depositions without one
+(certain cryo-EM and NMR entries) are evidence that cannot be assessed, not
+evidence of absence.
+
+| Structural evidence | PDB term | Divisor | Effect on score |
+|---|---|---|---|
+| Strong (many high-resolution complexes) | ~0.00 | 1.00 | Lowest - validated binding |
+| None, or no resolution reported | omitted | 0.85 | Neutral - no information |
+| Weak (one low-resolution complex) | up to 0.15 | 1.00 | Highest - a poor complex is not validation |
+
+The third row is the manuscript's quaternized-N+ caveat: a single poor-quality
+complex of a promiscuous compound counts against it rather than for it. Note
+that this makes weak evidence score *worse* than silence, which is intended.
 
 ### Step 2: QED Multiplier
 
@@ -689,7 +723,8 @@ Efficiency_Contribution  = 0.45 x Efficiency_Score  x QED_Multiplier
 Distance_Contribution    = 0.15 x Distance_Score    x QED_Multiplier
 Angle_Contribution       = 0.10 x Angle_Score       x QED_Multiplier
 Interference_Contribution= 0.15 x Interference_Score x QED_Multiplier
-PDB_Contribution         = 0.15 x PDB_Score         x QED_Multiplier
+PDB_Contribution         = 0.15 x (1 - PDB_Score)   x QED_Multiplier
+                           (0.0 where the term is omitted)
 
 Each contribution is divided by 0.85 as well when PDB is disabled.
 
@@ -761,22 +796,28 @@ QED_Impact = IMP_Final_Score - IMP_Base_Score
 ### Step 2: Base Score
 
 ```
-Base = 0.45 x 0.676 + 0.15 x 0.758 + 0.10 x 0.882 + 0.15 x 0.200 + 0.15 x 0.704
-     = 0.304 + 0.114 + 0.088 + 0.030 + 0.106
-     = 0.642
+Base = 0.45 x 0.676 + 0.15 x 0.758 + 0.10 x 0.882 + 0.15 x 0.200
+       + 0.15 x (1 - 0.704)
+     = 0.304 + 0.114 + 0.088 + 0.030 + 0.044
+     = 0.581
 ```
+
+The compound has 8 structures with a best resolution of 1.6 A, so the PDB term
+applies and the divisor stays 1.00. Its structural evidence counts in its
+favour: the term is 0.044 rather than the 0.106 it would be if evidence were
+treated as suspicion.
 
 ### Step 3: QED Multiplier & Final Score
 
 ```
 QED Multiplier = 0.75 + 0.25 x 0.72 = 0.93
 
-IMP Final Score = 0.642 x 0.93 = 0.597
+IMP Final Score = 0.581 x 0.93 = 0.540
 ```
 
 ### Result
 
-**Score: 0.597** = Moderate IMP (Priority 3). Monitor carefully and gather additional evidence. The single thiol flag and the moderate PDB evidence are balanced - the compound warrants standard validation.
+**Score: 0.540** = Moderate IMP (Priority 3). Monitor carefully and gather additional evidence. The single thiol flag is partly offset by solid crystallographic evidence - the compound warrants standard validation.
 
 ---
 
