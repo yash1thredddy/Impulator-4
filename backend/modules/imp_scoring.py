@@ -37,7 +37,6 @@ More flags = stronger evidence the compound is a genuine IMP (assay artifact).
 
 import asyncio
 import logging
-import math
 from collections.abc import Callable
 
 import httpx
